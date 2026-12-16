@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosquito classifier: progress</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px; background: #f7f7f5; color: #222; max-width: 960px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; color: #444; }
+  .muted { color: #777; font-size: 13px; }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; min-width: 170px; }
+  .card b { display: block; font-size: 22px; margin-top: 4px; }
+  .bar { height: 10px; background: #e5e5e5; border-radius: 5px; overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; background: #2f7d5b; }
+  .goal { position: relative; height: 26px; background: #fff; border: 1px solid #ddd; border-radius: 6px; margin: 6px 0 14px; }
+  .goal .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #2f7d5b; opacity: 0.35; border-radius: 6px 0 0 6px; }
+  .goal .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #555; }
+  .goal .lbl { position: absolute; top: 28px; font-size: 11px; color: #555; transform: translateX(-50%); white-space: nowrap; }
+  table { border-collapse: collapse; background: #fff; font-size: 14px; }
+  th, td { border-bottom: 1px solid #eee; padding: 6px 12px; text-align: right; }
+  th { background: #fafafa; }
+  td:first-child, th:first-child { text-align: left; }
+  .best { background: #e8f5ee; }
+  .err { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>Mosquito classifier: progress</h1>
+<div class="muted" id="updated">Loading...</div>
+
+<div class="cards">
+  <div class="card">Perch embedding<b id="embed">-</b><div class="muted" id="embedDetail"></div><div class="bar"><div id="embedBar" style="width:0"></div></div></div>
+  <div class="card">Baseline training<b id="epochs">-</b><span class="muted" id="trainState"></span></div>
+  <div class="card">Best val balanced acc<b id="best">-</b><span class="muted" id="bestEpoch"></span></div>
+  <div class="card">Minutes per epoch<b id="mpe">-</b></div>
+  <div class="card">Estimated minutes left<b id="eta">-</b><span class="muted">rough, from released early-stop epoch 19</span></div>
+</div>
+
+<h2>Goal: unseen-site balanced accuracy (higher is better)</h2>
+<div class="goal" id="goal"></div>
+<table>
+  <thead><tr><th>Run</th><th>BA seen</th><th>BA unseen</th><th>DSG</th></tr></thead>
+  <tbody id="results"></tbody>
+</table>
+
+<h2>Targets</h2>
+<table>
+  <thead><tr><th>Reference</th><th>BA unseen</th><th>Source</th></tr></thead>
+  <tbody id="targets"></tbody>
+</table>
+
+<div id="notes" class="muted" style="margin-top:12px"></div>
+
+<h2>Baseline epochs</h2>
+<table>
+  <thead><tr><th>Epoch</th><th>Train loss</th><th>Val loss</th><th>Val species acc</th><th>Val balanced acc</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script>
+const fmt = (x, d = 4) => (x == null ? '-' : Number(x).toFixed(d));
+
+function resultRow(label, r) {
+  if (!r) return '<tr><td>' + label + '</td><td colspan="3" class="muted">not run yet</td></tr>';
+  return '<tr><td>' + label + '</td><td>' + fmt(r.ba_seen) + '</td><td>' + fmt(r.ba_unseen) + '</td><td>' + fmt(r.dsg) + '</td></tr>';
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('status.json?t=' + Date.now(), { cache: 'no-store' });
+    const s = await r.json();
+    document.getElementById('updated').textContent = 'Updated ' + s.updated + ' (refreshes every 15 s)';
+
+    const e = s.embedding;
+    document.getElementById('embed').textContent = e ? e.percent + '%' : 'not started';
+    document.getElementById('embedDetail').textContent = e
+      ? e.split + ' ' + e.done + '/' + e.total + (e.clips_per_s ? ' at ' + e.clips_per_s + ' clips/s' : '')
+      : '';
+    document.getElementById('embedBar').style.width = e ? e.percent + '%' : '0%';
+
+    const t = s.training;
+    document.getElementById('epochs').textContent = t.epochs_done;
+    document.getElementById('trainState').textContent = t.finished ? 'finished (early stop)' : 'of max ' + t.max_epochs;
+    if (s.best) {
+      document.getElementById('best').textContent = fmt(s.best.val_species_balanced_accuracy);
+      document.getElementById('bestEpoch').textContent = 'epoch ' + s.best.epoch;
+    }
+    document.getElementById('mpe').textContent = s.minutes_per_epoch != null ? s.minutes_per_epoch : '-';
+    document.getElementById('eta').textContent = t.finished ? 'done' : (s.eta_minutes != null ? s.eta_minutes + ' min' : '-');
+
+    document.getElementById('results').innerHTML =
+      resultRow('Ours, seed 42, best checkpoint', s.results.ours_seed42_best) +
+      resultRow('Ours, seed 42, final checkpoint', s.results.ours_seed42_final);
+
+    // Goal bar: scale 0 to 0.35 unseen BA, with target markers.
+    const scale = 0.35;
+    const ours = s.results.ours_seed42_best ? s.results.ours_seed42_best.ba_unseen : 0;
+    document.getElementById('goal').innerHTML =
+      '<div class="fill" style="width:' + (100 * ours / scale) + '%"></div>' +
+      s.targets.map(x => '<div class="mark" style="left:' + (100 * x.ba_unseen / scale) + '%"></div>' +
+        '<div class="lbl" style="left:' + (100 * x.ba_unseen / scale) + '%">' + fmt(x.ba_unseen, 3) + '</div>').join('');
+
+    document.getElementById('targets').innerHTML = s.targets.map(x =>
+      '<tr><td>' + x.name + '</td><td>' + fmt(x.ba_unseen, 3) + '</td><td>' + x.source + '</td></tr>').join('');
+
+    document.getElementById('notes').innerHTML = t.notes.map(n =>
+      '<div class="' + (n.includes('Traceback') ? 'err' : '') + '">' + n.replace(/</g, '&lt;') + '</div>').join('');
+
+    const bestEp = s.best ? s.best.epoch : -1;
+    document.getElementById('rows').innerHTML = s.epochs.slice().reverse().map(x =>
+      '<tr class="' + (x.epoch === bestEp ? 'best' : '') + '"><td>' + x.epoch + '</td><td>' + fmt(x.train_loss) +
+      '</td><td>' + fmt(x.val_loss) + '</td><td>' + fmt(x.val_species_accuracy) +
+      '</td><td>' + fmt(x.val_species_balanced_accuracy) + '</td></tr>').join('');
+  } catch (err) {
+    document.getElementById('updated').textContent = 'Cannot read status.json yet. Is progress.py running?';
+  }
+}
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>

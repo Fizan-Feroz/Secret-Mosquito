@@ -1,0 +1,22 @@
+{
+  "loss": 1.7272810809456198,
+  "species_loss": 1.2494956036548317,
+  "domain_loss": 0.4777854779560341,
+  "species_accuracy": 0.7913069128990173,
+  "species_balanced_accuracy": 0.537566950958636,
+  "domain_accuracy": 0.9168902039527893,
+  "domain_balanced_accuracy": 0.40867963135242463,
+  "species_ba_D1": 0.4292269466871706,
+  "species_ba_D3": 0.4547589949021737,
+  "species_ba_D4": 0.11097972700372338,
+  "species_ba_D5": 0.8883762657642365,
+  "species_ba_D2": 0.17238414660096169,
+  "num_prediction_rows": 27217,
+  "num_seen_samples": 23015,
+  "num_unseen_samples": 4202,
+  "BA_seen": 0.8879666725794474,
+  "BA_unseen": 0.16621645248960704,
+  "DSG": 0.7217502200898404,
+  "split": "test",
+  "checkpoint_path": "outputs_local\\MTRCNN_seed42_B64_E100_earlystop_min10_pati5\\model\\model_final.pth"
+}

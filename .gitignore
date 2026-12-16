@@ -1,0 +1,8 @@
+.venv/
+data/
+models/
+CD-MSC/Development_data/
+CD-MSC/outputs/
+CD-MSC/outputs_local/**/*_predictions.jsonl
+__pycache__/
+*.lock
