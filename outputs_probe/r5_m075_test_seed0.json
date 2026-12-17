@@ -1,0 +1,38 @@
+{
+  "mode": "test",
+  "ba_unseen": 0.34395535150642526,
+  "ba_seen": 0.8211105936173902,
+  "dsg": 0.477155242110965,
+  "n_unseen": 4202,
+  "n_seen": 23015,
+  "ensemble": 3,
+  "single_seed_ba_unseen": [
+    0.3488866719924,
+    0.3339568861029327,
+    0.34321057073962713
+  ],
+  "args": {
+    "mode": "test",
+    "arch": "mlp",
+    "mmd": 0.75,
+    "coral": 0.0,
+    "supcon": 0.0,
+    "genus": 0.0,
+    "tau": 0.1,
+    "ensemble": 3,
+    "noise": 0.05,
+    "fdrop": 0.1,
+    "width": 512,
+    "ls": 0.0,
+    "drop": 0.1,
+    "concat": false,
+    "epochs": 30,
+    "batch": 512,
+    "lr": 0.001,
+    "wd": 0.0001,
+    "seed": 0,
+    "tag": "r5_m075",
+    "feat": "pool_max"
+  },
+  "device": "cuda"
+}

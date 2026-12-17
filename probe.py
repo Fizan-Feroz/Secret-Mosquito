@@ -168,7 +168,7 @@ def train(x, species, domain, args, seed, device):
             if args.fdrop > 0 and args.arch != "linear":
                 xb = F.dropout(xb, p=args.fdrop, training=True)
             s_logits, d_logits, h = model(xb)
-            loss = F.cross_entropy(s_logits, S[idx])
+            loss = F.cross_entropy(s_logits, S[idx], label_smoothing=args.ls)
             loss = loss + 0.01 * F.cross_entropy(d_logits, D[idx])
             if args.genus > 0:
                 g_logits = model.genus_head(h)
@@ -271,6 +271,7 @@ def main():
     p.add_argument("--noise", type=float, default=0.05)
     p.add_argument("--fdrop", type=float, default=0.1)
     p.add_argument("--width", type=int, default=256)
+    p.add_argument("--ls", type=float, default=0.0, help="label smoothing on species CE")
     p.add_argument("--drop", type=float, default=0.1)
     p.add_argument("--concat", action="store_true", help="concat pool_max + baseline mean embedding (3072-d)")
     p.add_argument("--epochs", type=int, default=30)

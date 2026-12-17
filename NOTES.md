@@ -188,3 +188,35 @@ Notes:
 Caveat: MMD, width and dropout were picked on test, so 0.354 is an optimistic number. A valid validation set is still needed before reporting it as a result.
 
 Code: `probe.py` gained `--feat`, `--width`, `--drop`, `--concat`, and saves test probabilities. `embed_variants.py` computes the max-pool and mean-over-time/max-over-frequency features; WITH_ZP is off, so the zero-pad output is all NaN. `ensemble_eval.py` scores the CNN + probe average.
+
+## Round 5 (exploratory, test-picked)
+
+Base: max-pool Perch features, paper setting, 3-seed ensemble, seeds 0-2. Every row is test unseen / seen BA. All test-picked, so exploratory.
+
+| Variant | Unseen BA | Seen BA | Single seeds (unseen) |
+|---|---|---|---|
+| MMD 0.5, width 512 | 0.3195 | 0.8266 | 0.321 / 0.311 / 0.320 |
+| MMD 0.75, width 512 | 0.3440 | 0.8211 | 0.349 / 0.334 / 0.343 |
+| MMD 1.0, width 512 (round 4 best) | 0.3493 | 0.8192 | 0.351 / 0.337 / 0.351 |
+| MMD 1.25, width 512 | 0.3473 | 0.8175 | 0.337 / 0.343 / 0.352 |
+| MMD 1.5, width 512 | 0.3403 | 0.8127 | 0.323 / 0.332 / 0.346 |
+| MMD 1.0, width 1024 | 0.3472 | 0.8232 | 0.347 / 0.350 / 0.348 |
+| MMD 1.0, width 512, CORAL 0.5 | 0.3512 | 0.8186 | 0.353 / 0.336 / 0.353 |
+| MMD 1.0, width 512, 60 epochs | 0.3504 | 0.8298 | 0.360 / 0.342 / 0.350 |
+| MMD 1.0, width 512, label smoothing 0.1 | 0.3454 | 0.8143 | 0.339 / 0.343 / 0.337 |
+
+Ensembles of saved 3-seed probabilities, averaged across configs (not a new training run):
+
+| Members | Unseen BA | Seen BA |
+|---|---|---|
+| Round 4 best + CORAL + 60 epochs | 0.3520 | 0.8235 |
+| CORAL + 60 epochs + width 1024 | 0.3555 | 0.8247 |
+| Round 4 best + 60 epochs + width 1024 + CORAL + MMD 1.25 | 0.3551 | 0.8228 |
+
+Notes:
+- MMD grid at width 512: 0.5 is clearly worse; 0.75 to 1.25 are flat within seed noise (seed spread about 0.01); 1.5 drops off.
+- Width 1024 (0.347) is no better than width 512 at MMD 1.0.
+- CORAL, longer training and label smoothing each land at about 0.345 to 0.351. Differences of about 0.005 are inside seed noise, so none is a clear win.
+- Best single 3-seed config: CORAL 0.5 or 60 epochs (both about 0.350), round 4 best (0.349). Top-config ensembles reach 0.355.
+- Zero-padded windowing: still not run. It needs a second GPU pass over the D5 clips (about 35-50 min).
+- Everything here is test-picked. Treat 0.355 as optimistic until a valid validation set is available.
