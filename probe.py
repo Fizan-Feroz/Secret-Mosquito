@@ -26,6 +26,7 @@ EMB = ROOT / "data/perch_embeddings"
 META = ROOT / "CD-MSC/Development_data/metadata"
 OUT = ROOT / "outputs_probe"
 FEAT = ""  # set from --feat in main()
+BW = (0.5, 1.0, 2.0)  # MMD bandwidth multipliers of the median distance, set from --bw
 SPLIT = json.loads((META / "split_summary.json").read_text())["unseen_domain_by_species"]
 SPECIES_IDS = {"Aedes aegypti": 1, "Aedes albopictus": 2, "Culex quinquefasciatus": 3,
                "Anopheles gambiae": 4, "Anopheles arabiensis": 5, "Anopheles dirus": 6,
@@ -88,7 +89,7 @@ def mmd_rbf(a, b):
     z = torch.cat([a, b])
     d2 = torch.cdist(z, z).pow(2)
     med = d2.detach().median().clamp_min(1e-6)
-    k = sum(torch.exp(-d2 / (med * s)) for s in (0.5, 1.0, 2.0))
+    k = sum(torch.exp(-d2 / (med * s)) for s in BW)
     n, m = len(a), len(b)
     kaa, kbb, kab = k[:n, :n], k[n:, n:], k[:n, n:]
     return kaa.mean() + kbb.mean() - 2 * kab.mean()
@@ -167,8 +168,17 @@ def train(x, species, domain, args, seed, device):
                 xb = xb + args.noise * torch.randn_like(xb)
             if args.fdrop > 0 and args.arch != "linear":
                 xb = F.dropout(xb, p=args.fdrop, training=True)
+            if args.mixup > 0:  # mix only within a domain, so domain labels and MMD groups stay clean
+                partner = torch.arange(len(idx), device=device)
+                for d in torch.unique(D[idx]):
+                    group = torch.nonzero(D[idx] == d).flatten()
+                    partner[group] = group[torch.randperm(len(group), device=device, generator=gen)]
+                lam = float(np.random.beta(args.mixup, args.mixup))
+                xb = lam * xb + (1 - lam) * xb[partner]
             s_logits, d_logits, h = model(xb)
             loss = F.cross_entropy(s_logits, S[idx], label_smoothing=args.ls)
+            if args.mixup > 0:
+                loss = lam * loss + (1 - lam) * F.cross_entropy(s_logits, S[idx][partner], label_smoothing=args.ls)
             loss = loss + 0.01 * F.cross_entropy(d_logits, D[idx])
             if args.genus > 0:
                 g_logits = model.genus_head(h)
@@ -271,6 +281,8 @@ def main():
     p.add_argument("--noise", type=float, default=0.05)
     p.add_argument("--fdrop", type=float, default=0.1)
     p.add_argument("--width", type=int, default=256)
+    p.add_argument("--mixup", type=float, default=0.0, help="Beta(a,a) mixup within domain")
+    p.add_argument("--bw", type=str, default="0.5,1,2", help="MMD bandwidth multipliers")
     p.add_argument("--ls", type=float, default=0.0, help="label smoothing on species CE")
     p.add_argument("--drop", type=float, default=0.1)
     p.add_argument("--concat", action="store_true", help="concat pool_max + baseline mean embedding (3072-d)")
@@ -282,7 +294,8 @@ def main():
     p.add_argument("--tag", type=str, default="run")
     p.add_argument("--feat", type=str, default="", help="variant suffix: pool_max, pool_fmax (blank = baseline)")
     args = p.parse_args()
-    global FEAT
+    global FEAT, BW
+    BW = tuple(float(v) for v in args.bw.split(","))
     FEAT = "concat" if args.concat else args.feat
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if args.mode == "val":

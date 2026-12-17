@@ -1,0 +1,40 @@
+{
+  "mode": "test",
+  "ba_unseen": 0.3183380950757885,
+  "ba_seen": 0.8282459601103471,
+  "dsg": 0.5099078650345586,
+  "n_unseen": 4202,
+  "n_seen": 23015,
+  "ensemble": 3,
+  "single_seed_ba_unseen": [
+    0.3046874803798436,
+    0.3009134032284442,
+    0.3215617019884373
+  ],
+  "args": {
+    "mode": "test",
+    "arch": "mlp",
+    "mmd": 1.0,
+    "coral": 0.0,
+    "supcon": 0.0,
+    "genus": 0.0,
+    "tau": 0.1,
+    "ensemble": 3,
+    "noise": 0.05,
+    "fdrop": 0.1,
+    "width": 1024,
+    "mixup": 0.0,
+    "bw": "0.5,1,2",
+    "ls": 0.0,
+    "drop": 0.1,
+    "concat": false,
+    "epochs": 30,
+    "batch": 512,
+    "lr": 0.001,
+    "wd": 0.0001,
+    "seed": 0,
+    "tag": "r6_zpmask_w1024",
+    "feat": "zpmask"
+  },
+  "device": "cuda"
+}

@@ -1,0 +1,40 @@
+{
+  "mode": "test",
+  "ba_unseen": 0.30467582968658713,
+  "ba_seen": 0.8200118957889259,
+  "dsg": 0.5153360661023387,
+  "n_unseen": 4202,
+  "n_seen": 23015,
+  "ensemble": 3,
+  "single_seed_ba_unseen": [
+    0.3018458702522734,
+    0.29542447809806327,
+    0.30868525266156766
+  ],
+  "args": {
+    "mode": "test",
+    "arch": "mlp",
+    "mmd": 1.0,
+    "coral": 0.5,
+    "supcon": 0.0,
+    "genus": 0.0,
+    "tau": 0.1,
+    "ensemble": 3,
+    "noise": 0.05,
+    "fdrop": 0.1,
+    "width": 512,
+    "mixup": 0.0,
+    "bw": "0.5,1,2",
+    "ls": 0.0,
+    "drop": 0.1,
+    "concat": false,
+    "epochs": 30,
+    "batch": 512,
+    "lr": 0.001,
+    "wd": 0.0001,
+    "seed": 0,
+    "tag": "r6_zpmax_coral",
+    "feat": "zpmax"
+  },
+  "device": "cuda"
+}

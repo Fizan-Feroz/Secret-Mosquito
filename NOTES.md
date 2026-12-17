@@ -220,3 +220,40 @@ Notes:
 - Best single 3-seed config: CORAL 0.5 or 60 epochs (both about 0.350), round 4 best (0.349). Top-config ensembles reach 0.355.
 - Zero-padded windowing: still not run. It needs a second GPU pass over the D5 clips (about 35-50 min).
 - Everything here is test-picked. Treat 0.355 as optimistic until a valid validation set is available.
+
+## Round 6 (exploratory, test-picked)
+
+3-seed ensemble, seeds 0-2, MMD 1.0, noise 0.05. All test unseen / seen BA.
+
+Zero-pad rule: clips of at most 1 s are zero-padded to one 5 s window instead of tiled (length only, no domain label; same for train and test). Padded: 212485 of 213647 training clips, 23253 of 27217 test clips. `zpmax` = max over the whole grid; `zpmask` = max over only the time frames holding signal. Script: `embed_zp.py`.
+
+| Variant | Unseen BA | Seen BA | Single seeds (unseen) |
+|---|---|---|---|
+| zpmax, width 512 | 0.3044 | 0.8211 | 0.308 / 0.297 / 0.311 |
+| zpmax, CORAL 0.5 | 0.3047 | 0.8200 | 0.302 / 0.295 / 0.309 |
+| zpmax, 60 epochs | 0.3066 | 0.8283 | 0.305 / 0.302 / 0.301 |
+| zpmax, width 1024 | 0.3070 | 0.8266 | 0.304 / 0.300 / 0.317 |
+| zpmask, width 512 | 0.3132 | 0.8248 | 0.317 / 0.296 / 0.316 |
+| zpmask, CORAL 0.5 | 0.3152 | 0.8265 | 0.319 / 0.292 / 0.320 |
+| zpmask, 60 epochs | 0.3106 | 0.8303 | 0.319 / 0.300 / 0.320 |
+| zpmask, width 1024 | 0.3183 | 0.8282 | 0.305 / 0.301 / 0.322 |
+| Tiled features, mixup 0.2 (within domain) | 0.3345 | 0.8153 | 0.334 / 0.322 / 0.329 |
+| Tiled features, mixup 0.4 (within domain) | 0.3316 | 0.8120 | 0.324 / 0.319 / 0.322 |
+| Tiled features, MMD bandwidths 0.25,0.5,1 | 0.3350 | 0.8219 | 0.343 / 0.328 / 0.336 |
+| Tiled features, MMD bandwidths 1,2,4 | 0.3452 | 0.8208 | 0.350 / 0.334 / 0.348 |
+| Tiled features, MMD bandwidths 0.25,0.5,1,2,4 | 0.3490 | 0.8175 | 0.345 / 0.344 / 0.349 |
+
+Probability ensembles:
+
+| Members | Unseen BA | Seen BA |
+|---|---|---|
+| zpmax CORAL + 60 epochs + width 1024 | 0.3073 | 0.8264 |
+| zpmask CORAL + 60 epochs + width 1024 | 0.3117 | 0.8298 |
+| zpmask width 512 + CORAL + 60 epochs + width 1024 | 0.3127 | 0.8287 |
+| Round 5 tiled three + zpmax three | 0.3286 | 0.8367 |
+
+Notes:
+- Zero-padding is worse than tiling: about 0.30-0.32 unseen against 0.35 for the same configs. Keep tiling.
+- Masked max is slightly better than full max, within seed noise.
+- Mixup lowered unseen BA. Bandwidth variants did not beat the default.
+- Best numbers are unchanged from round 5: ensemble CORAL + 60 epochs + width 1024, 0.3555 unseen, 0.8247 seen. Test-picked.
