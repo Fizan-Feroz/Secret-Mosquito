@@ -1,0 +1,37 @@
+{
+  "mode": "test",
+  "ba_unseen": 0.30962157645743404,
+  "ba_seen": 0.8202639789787911,
+  "dsg": 0.5106424025213571,
+  "n_unseen": 4202,
+  "n_seen": 23015,
+  "ensemble": 3,
+  "single_seed_ba_unseen": [
+    0.30791241305653955,
+    0.29604973890824987,
+    0.30042485164740845
+  ],
+  "args": {
+    "mode": "test",
+    "arch": "mlp",
+    "mmd": 0.25,
+    "coral": 0.0,
+    "supcon": 0.0,
+    "genus": 0.0,
+    "tau": 0.1,
+    "ensemble": 3,
+    "noise": 0.05,
+    "fdrop": 0.1,
+    "width": 256,
+    "drop": 0.1,
+    "concat": false,
+    "epochs": 30,
+    "batch": 512,
+    "lr": 0.001,
+    "wd": 0.0001,
+    "seed": 0,
+    "tag": "mx_m025",
+    "feat": "pool_max"
+  },
+  "device": "cuda"
+}

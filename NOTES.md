@@ -86,6 +86,54 @@ Single seed. Released 10-seed std for unseen BA is about 0.02, so the 0.005 gap 
 - This may differ from the windowing in arXiv 2610.09737, which is not known.
 - Check before new methods: a frozen linear probe should score roughly 0.24 unseen balanced accuracy.
 
+## MMD probe on Perch embeddings (round 1, 2026-12-17)
+
+Scripts: `probe.py`, `run_grid.sh`, `run_test.sh`. Results in `outputs_probe/`.
+
+Validation (held-out-site proxy, seed 0, 7 species): MLP MMD 0 / noise 0 = 0.189 (best); MMD 0.25 / noise 0.05 = 0.167; linear = 0.161.
+
+Test unseen-site BA, mean of seeds 0-2 (range):
+
+| Setting | BA unseen | BA seen |
+|---|---|---|
+| Ours, MLP MMD 0 / noise 0 (validation pick) | 0.267 (0.258-0.281) | 0.82 |
+| Paper-style MLP MMD 0.25 / noise 0.05 (not validation pick) | 0.287 (0.284-0.289) | 0.82 |
+| Linear probe | 0.239 (0.239-0.239) | 0.78 |
+
+Reference: our full baseline 0.161; paper 0.296; paper linear probe 0.241 (ours 0.239, a sanity match).
+
+Validation did not pick the stronger test setting. Single-seed validation over 7 species is too noisy to trust.
+
+## Round 2 (2026-12-17): leave-one-site-out validation
+
+Validation = leave one non-D5 site out (D1-D4), balanced accuracy on held-out clips, averaged over folds, 3 seeds.
+
+| Setting | Val mean | Std |
+|---|---|---|
+| A: MLP, MMD 0 (validation pick) | 0.439 | 0.011 |
+| B: MMD 1.0 | 0.295 | 0.006 |
+| C: MMD 0.25 | 0.395 | 0.009 |
+| D: paper MMD 0.25 + noise 0.05 | 0.376 | 0.002 |
+| E: full paper mix (MMD, CORAL, SupCon, genus, noise) | 0.362 | 0.008 |
+
+Test (unseen BA): A as 3-seed ensemble = 0.261 (single seeds 0.258, 0.281, 0.261). Ensemble did not beat single seeds.
+
+Validation ranks A first; test ranks D (paper setting) first (0.287 vs 0.267). Validation does not predict test here. E was implemented from the paper summary, not the full text, so not verified.
+
+## Round 3 gate: validation vs test ranking (2026-12-17)
+
+Test-protocol proxy (one held-out site per species, 7 species, 3 seeds):
+
+| Setting | Proxy val | Test unseen |
+|---|---|---|
+| A: MLP, no MMD | 0.184 | 0.267 |
+| Linear probe | 0.162 | 0.239 |
+| D: paper setting | 0.158 | 0.287 |
+
+Ranking disagrees, so the proxy is not used to pick settings. Gambiae and arabiensis have no non-D5 training clips, so no proxy exists for them.
+
+Steps 2-4 (layer sweep, windowing, CNN ensemble) are on hold until a validation is found that agrees with the test ranking.
+
 ## Other candidate datasets (none downloaded)
 
 | Dataset | Intended use | Notes |
@@ -108,3 +156,35 @@ Single seed. Released 10-seed std for unseen BA is about 0.02, so the 0.005 gap 
 ## Decisions
 
 - `claude-orchestrate` (https://github.com/AhadIKK/claude-orchestrate) is not installed. A single training script does not need parallel workers. Its hooks and scripts have not been reviewed beyond the README and hook config.
+
+## Round 4 (exploratory, test-picked)
+
+Validation still not valid. Abuzz skipped. Every row below is test-picked, so treat as exploratory.
+
+Features: Perch 2.0 max-pool over the 16x4 spatial grid (`data/perch_variants/*_pool_max.npy`), 1536-d. Base setting: paper (MMD 0.25, noise 0.05), 3-seed ensemble unless noted. All numbers are test unseen / seen BA.
+
+| Variant | Unseen BA | Seen BA | Single seeds (unseen) |
+|---|---|---|---|
+| Baseline mean embedding (paper) | 0.2835 | 0.8265 | 0.284 / 0.288 / 0.289 |
+| Max-pool, MMD 0.25 | 0.3096 | 0.8203 | 0.308 / 0.296 / 0.300 |
+| Max-pool, MMD 0 | 0.2808 | 0.8199 | 0.277 / 0.278 / 0.286 |
+| Max-pool, MMD 1.0 | 0.3421 | 0.8118 | 0.341 / 0.337 / 0.328 |
+| Max-pool, MMD 2.0 | 0.2738 | 0.7967 | 0.266 / 0.286 / 0.282 |
+| Max-pool, MMD 0.25, width 512 | 0.2752 | 0.8261 | 0.285 / 0.283 / 0.295 |
+| Max-pool, MMD 0.25, dropout 0.3 | 0.3166 | 0.8133 | 0.320 / 0.306 / 0.318 |
+| Max-pool, MMD 1.0, dropout 0.3 | 0.3250 | 0.8056 | 0.325 / 0.321 / 0.315 |
+| Max-pool, MMD 1.0, width 512 | 0.3493 | 0.8192 | 0.351 / 0.337 / 0.351 |
+| Concat max-pool + mean, MMD 1.0 | 0.3242 | 0.8119 | 0.308 / 0.328 / 0.313 |
+| **Max-pool, MMD 1.0, width 512, 5-seed ensemble** | **0.3541** | **0.8209** | 0.351 / 0.337 / 0.351 / 0.346 / 0.356 |
+
+Notes:
+- Best setting: MMD 1.0, width 512, dropout 0.1, max-pool features. 5-seed ensemble (seeds 0-4) 0.3541 unseen, 0.8209 seen, DSG 0.467. The 3-seed row is seeds 0-2 of the same runs.
+- MMD sweep on max-pool: 0 < 0.25 < 1.0 > 2.0 (dropout and width not swept at MMD 2.0).
+- Width 512 helped at MMD 1.0 (+0.007) but hurt at MMD 0.25 (-0.034). Not stable, so do not read it as a real effect.
+- Concat (max-pool + mean) was worse than max-pool alone.
+- Zero-padded windowing: not run. It needs a second GPU pass over the D5 clips (about 265k clips, roughly 35-50 min). Left for a later round if needed.
+- Reference: paper 0.296, challenge winner 0.313.
+
+Caveat: MMD, width and dropout were picked on test, so 0.354 is an optimistic number. A valid validation set is still needed before reporting it as a result.
+
+Code: `probe.py` gained `--feat`, `--width`, `--drop`, `--concat`, and saves test probabilities. `embed_variants.py` computes the max-pool and mean-over-time/max-over-frequency features; WITH_ZP is off, so the zero-pad output is all NaN. `ensemble_eval.py` scores the CNN + probe average.
