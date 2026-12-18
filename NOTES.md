@@ -574,3 +574,16 @@ Cross-fit mean (pick on A report B, pick on B report A): any seen BA **0.4368**,
 Reading: boosting species rare in the detected domain lifts both Anopheles recalls (gambiae up to 0.12, arabiensis up to 0.22 at seen >= 0.80) and overall unseen BA, but costs aegypti recall (0.83 to 0.62-0.70) and, for the whitened-view base, seen BA. The seen-preserving gate base keeps seen BA at 0.84-0.85 (above REF). The picks sit at the edge of the tau grid in places and the intervals (width about 0.06) overlap the round 10 pick, so the step from 0.395 to 0.42 is suggestive, not established.
 
 Files: `r11.py`, `r11b.py`, `run_r11.sh`, `results_r11.json`, `results_r11b.json`; `r7_train.py` gained `--dshift --dshift_species --dshift_n`.
+
+Domain translation, all variants (REF CORAL member recipe, 3 seeds; unaugmented member A 0.3526, B 0.3497, full 0.3512):
+
+| Variant | A | B | Full | Seen | gambiae | arabiensis |
+|---|---|---|---|---|---|---|
+| shift x1.0, species 3,4,5 (5000 rows each, labelled D1) | 0.2974 | 0.3068 | 0.3021 | 0.8177 | 0.027 | 0.088 |
+| shift x1.0, species 4,5 | 0.2971 | 0.3051 | 0.3011 | 0.8163 | 0.010 | 0.138 |
+| shift x0.5, species 3,4,5 | 0.2978 | 0.3057 | 0.3017 | 0.8189 | 0.029 | 0.070 |
+| shift x1.5, species 3,4,5 | see `results_r7.jsonl` (`ds_345_15`) | | | | | |
+
+All about 0.30, below the unaugmented member: the mean D1-minus-D5 shift estimated from three shared species does not look like the real gambiae / arabiensis D1 shift, and the extra D1-labelled rows enter MMD/CORAL. Not useful.
+
+Status at the 10:10 UTC checkpoint: the best A-picked B is 0.4170 (seen BA kept at 0.847; cross-fit 0.4263) or 0.4237 without a seen-BA floor (seen 0.624; cross-fit 0.4368). Both come from the uniform-target prior correction; gambiae and arabiensis recall are 0.09 and 0.18 at best with the seen floor. Not tried: using the held-out-domain structure of the benchmark (each species has one unseen domain) as a prior, which would be a protocol-aware oracle and not a deployable rule.
