@@ -332,3 +332,34 @@ Findings:
 - Not done: attention pooling. The full Perch feature map is not cached, only max-pool and mean-over-time/max-over-frequency pools, so a learned pooling layer would need another embedding pass.
 
 Honest reading: nothing in round 7 reliably beats REF. Differences of about 0.01 are inside seed noise and the bootstrap interval half-width of about 0.025. No honest claim of beating 0.362 on dev-test.
+
+## Round 8 (device-response augmentation before Perch, exploratory)
+
+Goal: make Perch features robust to unseen recording devices by augmenting training waveforms before extraction. Same A/B protocol as round 7 (choose on A, report B; test clips never augmented).
+
+Extraction (`embed_aug.py`, resumable in 1000-clip shards under `data/perch_aug/`, not in git, 17 GB):
+- Subset: all 1308 non-D5 training clips plus 30000 D5 clips (species-balanced where possible; species 6, 8, 9 exist only outside D5). 31308 clips.
+- Views per clip, applied to the 32 kHz waveform before tiling: clean; two random-EQ copies (6-10 bands, +-6 to 12 dB, PCHIP over log frequency, optional low/high shelves, level kept at clip RMS); one background-whitened view (STFT divided by a 1.5 kHz median-filtered RMS spectrum). Whitened views and full spatial maps (16x4x1536, float16) were also extracted for all validation and test clips.
+- No microphone impulse responses (no public IR set fetched); EQ and shelves stand in.
+- Check: the new clean max-pool equals the stored `pool_max` exactly (max abs diff 0.0). Augmented views sit at cosine 0.96 (EQ) and 0.90 (whitened) to the clean vector.
+- Speed: 240k Perch forwards in about 50 minutes. The first version padded every call to a batch of 32 and was about 30 times slower; fixed by batching across clips.
+- Not extracted: the full spatial map for all 213k training clips (about 42 GB, 30 more minutes). Attention pooling was therefore not tried: with only the 31k-clip subset cached it would train without the MMD-aligned REF data and would not be a fair comparison.
+
+Training: REF recipe, CORAL 0.5 member only (MMD 1.0, width 512, max-pool), 3 seeds; clean training rows plus augmented rows. Reference without augmentation: A 0.3526, B 0.3497, full 0.3512 (`ref_coral`).
+
+| Row | Unseen A | Unseen B | Full | Seen | Rec gambiae | Rec arabiensis |
+|---|---|---|---|---|---|---|
+| clean + EQ, augmented rows in MMD/CORAL | 0.2142 | 0.1979 | 0.2061 | 0.7269 | 0.060 | 0.026 |
+| clean + EQ, augmented rows cross-entropy only | 0.2522 | 0.2710 | 0.2616 | 0.8186 | 0.013 | 0.019 |
+| clean + whitened, cross-entropy only | 0.2980 | 0.3170 | 0.3075 | 0.8228 | 0.020 | 0.029 |
+| clean + EQ + whitened, cross-entropy only | 0.2433 | 0.2551 | 0.2492 | 0.8204 | 0.006 | 0.012 |
+| clean + whitened rows, whitened test and validation view | 0.2892 | 0.3069 | 0.2981 | 0.8205 | 0.024 | 0.025 |
+
+Findings:
+- Every augmented variant is below the unaugmented CORAL member (0.351). Augmentation did not help; EQ hurt most.
+- With augmented rows inside MMD/CORAL the model stopped predicting An. dirus, minimus and stephensi (species 6, 8, 9) and seen BA fell to 0.727. Cause: these species have only about 1000 non-D5 training clips, so batches rarely hold the 4 clips per domain that MMD needs; tripling them with augmented copies switched MMD/CORAL on for tiny, noisy groups. Excluding augmented rows from MMD/CORAL (`--aug_ce_only`) restored seen BA (0.819) and the rare species.
+- Even then, unseen BA stayed 0.25 to 0.31. Aegypti unseen recall fell from 0.81 (REF CORAL) to 0.22 with EQ. The background-whitened view helped aegypti-like cases least harm among the views but did not beat clean.
+- Selection under the round 7 protocol is unchanged: A-picked REF+lame10@0.1 (A 0.3640, B 0.3432, bootstrap 95% [0.3188, 0.3671]). The round 8 rows would not be picked.
+- Only the CORAL member was trained for the EQ-only and whitened-only variants; the 60-epoch and width-1024 members, and the 9-model pooled variants in `run_r8.sh`, were not run after the diagnosis above.
+
+What remains: nothing blocks resuming. Extraction is complete and cached. Ideas not tried: milder EQ (the +-12 dB plus shelves used here may be too strong), augmenting only D5 rows, EQ applied to clips at test time as a view ensemble, and attention pooling after a full-training-set spatial cache.

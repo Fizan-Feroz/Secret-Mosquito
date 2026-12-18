@@ -36,7 +36,7 @@ def mmd_to_target(h, domain, hu):
     return torch.stack([mmd_rbf(g, hu) for g in groups]).mean()
 
 
-def train2(x, species, domain, args, seed, device, weight=None, xu=None):
+def train2(x, species, domain, args, seed, device, weight=None, xu=None, aug_mask=None):
     torch.manual_seed(seed)
     np.random.seed(seed)
     model = Probe(args.arch, dim=x.shape[1], width=args.width, drop=args.drop).to(device)
@@ -51,6 +51,7 @@ def train2(x, species, domain, args, seed, device, weight=None, xu=None):
     D = torch.as_tensor(domain - 1, device=device)  # domain index 5 = pseudo-labelled test rows (no domain CE)
     W = None if weight is None else torch.as_tensor(weight, dtype=torch.float32, device=device)
     XU = None if xu is None else torch.as_tensor(xu, dtype=torch.float32, device=device)
+    AM = None if aug_mask is None else torch.as_tensor(aug_mask, device=device)  # augmented rows: cross-entropy only
     gen = torch.Generator(device=device).manual_seed(seed)
     model.train()
     for _ in range(args.epochs):
@@ -68,10 +69,11 @@ def train2(x, species, domain, args, seed, device, weight=None, xu=None):
             m = D[idx] < 5
             if m.any():
                 loss = loss + 0.01 * F.cross_entropy(d_logits[m], D[idx][m])
+            hk, dk = (h, D[idx]) if AM is None else (h[~AM[idx]], D[idx][~AM[idx]])
             if args.mmd > 0:
-                loss = loss + args.mmd * probe.mmd_loss(h, D[idx])
+                loss = loss + args.mmd * probe.mmd_loss(hk, dk)
             if args.coral > 0:
-                loss = loss + args.coral * coral_loss(h, D[idx])
+                loss = loss + args.coral * coral_loss(hk, dk)
             if XU is not None and args.tmmd > 0:
                 ub = XU[torch.randint(len(XU), (args.batch,), device=device, generator=gen)]
                 hu = model(ub)[2]
@@ -112,6 +114,37 @@ def kmeans_labels(feat, k, seed=0):
     return KMeans(n_clusters=k, n_init=4, random_state=seed).fit_predict(feat)
 
 
+AUG = ROOT / "data/perch_aug"
+
+
+def load_aug_split(name, key):
+    """Concatenate shards of data/perch_aug/<name>: returns ids and the <key>_max features (float32)."""
+    ids, feats = [], []
+    for f in sorted((AUG / name).glob("[0-9][0-9][0-9][0-9].npz")):
+        z = np.load(f)
+        ids.extend(z["ids"].tolist())
+        feats.append(z[f"{key}_max"].astype(np.float32))
+    return ids, np.concatenate(feats)
+
+
+def aug_rows(views):
+    """Augmented training rows (view features of the extraction subset) with the source clip's species and domain."""
+    xs, ss, ds = [], [], []
+    for v in views:
+        ids, f = load_aug_split("train", v)
+        xs.append(f)
+        ss.append(np.array([int(i.split("_")[1]) for i in ids]))
+        ds.append(np.array([int(i.split("_")[3]) for i in ids]))
+    return np.concatenate(xs), np.concatenate(ss), np.concatenate(ds)
+
+
+def view_features(name, view, ref_ids_file):
+    ids, f = load_aug_split(name, view)
+    ref = [l.strip().removesuffix(".wav") for l in (ROOT / "data/perch_embeddings" / ref_ids_file).read_text().splitlines() if l.strip()]
+    assert ids == ref, "extraction order differs from the split id file"
+    return f
+
+
 def run(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     probe.FEAT = args.feat
@@ -120,6 +153,16 @@ def run(args):
     xv, sv, dv = load("validation")
     xt, st, dt = load("test")
     xtr, xv, xt = (a.astype(np.float32) for a in (xtr, xv, xt))
+    if args.testview != "clean":  # evaluate on another view of the same test and validation clips
+        xt = view_features("test", args.testview, "test_ids.txt")
+        xv = view_features("val", args.testview, "validation_ids.txt")
+    aug_mask = None
+    if args.aug:
+        ax, asp, adom = aug_rows(args.aug.split(","))
+        aug_mask = np.concatenate([np.zeros(len(xtr), bool), np.ones(len(ax), bool)]) if args.aug_ce_only else None
+        xtr = np.concatenate([xtr, ax])
+        sp = np.concatenate([sp, asp])
+        dom = np.concatenate([dom, adom])
     g_stats = zfit(xtr)
     xt_raw = xt
     if args.std == "global":
@@ -137,7 +180,7 @@ def run(args):
     for k in range(args.ensemble):
         seed = args.seed + k
         xu = xt if (args.tmmd > 0) else None
-        model = train2(xtr, sp, dom, args, seed, device, xu=xu)
+        model = train2(xtr, sp, dom, args, seed, device, xu=xu, aug_mask=aug_mask)
         xt_use = xt
         if args.std == "domain" and args.testcl > 0 and args.testsrc == "dom":
             model.eval()
@@ -167,7 +210,7 @@ def flags(args):
     transductive = (args.std == "domain" and args.testcl > 0) or args.tmmd > 0 or args.selftrain > 0
     return {"feat": args.feat, "width": args.width, "mmd": args.mmd, "coral": args.coral, "epochs": args.epochs,
             "std": args.std, "testcl": args.testcl, "testsrc": args.testsrc, "tmmd": args.tmmd,
-            "selftrain": args.selftrain, "ls": args.ls, "seeds": args.ensemble, "step": args.step,
+            "selftrain": args.selftrain, "ls": args.ls, "aug": args.aug, "aug_ce_only": args.aug_ce_only, "testview": args.testview, "seeds": args.ensemble, "step": args.step,
             "transductive": bool(transductive)}
 
 
@@ -236,6 +279,9 @@ def main():
     p.add_argument("--testsrc", choices=["emb", "dom"], default="emb")
     p.add_argument("--tmmd", type=float, default=0.0)
     p.add_argument("--selftrain", type=int, default=0)
+    p.add_argument("--aug", default="", help="comma list of augmented train views: eq1,eq2,wh")
+    p.add_argument("--aug_ce_only", action="store_true", help="augmented rows count in cross-entropy only, not in MMD/CORAL")
+    p.add_argument("--testview", default="clean", help="test/validation view: clean or wh")
     p.add_argument("--step", default="")
     p.add_argument("--tag", required=True)
     run(p.parse_args())

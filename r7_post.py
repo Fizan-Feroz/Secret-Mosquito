@@ -101,7 +101,7 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--tags", nargs="+", required=True)
     ap.add_argument("--feat", default="pool_max")
-    ap.add_argument("--methods", nargs="+", default=["la0.5", "la1", "bcts", "em", "lame5", "lame10"])
+    ap.add_argument("--methods", nargs="*", default=["la0.5", "la1", "bcts", "em", "lame5", "lame10"])
     ap.add_argument("--step", default="")
     ap.add_argument("--base_row", action="store_true", help="also write the unadjusted pooled row")
     a = ap.parse_args()
