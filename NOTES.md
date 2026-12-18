@@ -462,3 +462,24 @@ Gate rule on our probes (`r9_gate.py`, 170 candidates = base x voter set x tau x
 Step 4 (extend Bird-MAE to the rest of the training set): extraction of the remaining 182,339 clips started at ~76 clips/s (`embed_birdmae.py --splits train_rest`, resumable, `data/birdmae/train_rest/`).
 
 Files added: `embed_harm.py`, `r9_gate.py`, `results_r9_gate.json`; `r9_bird.py` gained `--harm` and `--concat`.
+
+### Round 9c: Bird-MAE on the whole training set (step 4)
+
+Extraction of the remaining 182,339 training clips finished (`embed_birdmae.py --splits train_rest`, ~72 clips/s, about 42 minutes; shards in `data/birdmae/train_rest/`). Probes now see the same 213k clips as Perch REF (`r9_bird.py --full`, 3 seeds, MMD 1.0):
+
+| Probe | A | B | Full | Seen | gambiae rec. | arabiensis rec. |
+|---|---|---|---|---|---|---|
+| Bird-MAE, CORAL 0.5, 30 ep | 0.2645 | 0.2549 | 0.2597 | 0.8273 | 0.000 | 0.004 |
+| Bird-MAE, CORAL 0.5, 60 ep | 0.2752 | 0.2777 | 0.2764 | 0.8413 | 0.001 | 0.002 |
+| Bird-MAE, CORAL 0.5, width 1024 | 0.2668 | 0.2637 | 0.2652 | 0.8298 | 0.000 | 0.002 |
+| Bird-MAE, MMD only | 0.2640 | 0.2540 | 0.2590 | 0.8251 | 0.000 | 0.004 |
+| Perch max-pool + Bird-MAE concat, CORAL 0.5, 30 ep | 0.3147 | 0.3364 | 0.3255 | 0.9036 | 0.010 | 0.021 |
+| concat, width 1024 | see `results_r7.jsonl` (`catF_coral_w1024`) | | | | | |
+
+- More data lifts Bird-MAE alone from 0.21 to 0.27 unseen and 0.75 to 0.84 seen, but the Anopheles recalls fall to about zero: the subset-trained probe's gambiae recall (0.15 to 0.20) came from its weakness, not signal. The concatenated probe has the highest seen BA we have (0.90) and 0.33 unseen, still below Perch REF (0.355).
+- Gate rule re-run with BMFens (mean of the three CORAL probes), CATFens (the two concat probes) and the earlier voters: 338 candidates. **The A-pick is unchanged**: REF base, Bird-MAE (subset) + Perch-whitened voters, tau 0.0: A 0.3634, B 0.3636 [0.3366, 0.3875]. Sets with the full-set voters score A 0.325 to 0.356, so the stronger Bird-MAE does not help the gate.
+- Probability average / geometric mean / gates over 167 candidates (`results_r9_full.json`): A-pick unchanged: REFview + BMens, geometric mean 0.7: A 0.3707, B 0.3572 [0.3360, 0.3775].
+
+Summary of the best A-picked B so far (all exploratory, best-of-N, intervals about +-0.025): Perch REF alone 0.3538; Perch + Bird-MAE average/geometric rules 0.3572; the winner's unanimous gate with Bird-MAE + Perch-whitened voters 0.3636. The gate figure is the only one above 0.362 and its interval contains REF alone. Anopheles gambiae and arabiensis recall stay at 0.03 and 0.05, which is where the remaining headroom is.
+
+Files: `run_r9f.sh`, `results_r9_full.json`; `r9_bird.py` gained `--full`.

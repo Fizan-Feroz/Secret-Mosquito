@@ -14,9 +14,12 @@ OUT = Path("outputs_r7")
 wh = np.mean([np.load(OUT / f"{m}_seedprobs_wh.npy").mean(0) for m in ("v_coral", "v_ep60", "v_w1024")], 0)
 np.save(OUT / "REFwh_testprobs.npy", wh.astype(np.float32))
 bases = {"REF": load_probs("REF"), "REFview": load_probs("REFview")}
-V = {"harm": load_probs("hm_ce_ep60"), "birdmae": load_probs("BMens"), "perchWH": wh, "cat": load_probs("cat_coral_ep100")}
+V = {"harm": load_probs("hm_ce_ep60"), "birdmae": load_probs("BMens"), "perchWH": wh, "cat": load_probs("cat_coral_ep100"),
+     "birdmaeF": load_probs("BMFens"), "catF": load_probs("CATFens")}
 sets = [("harm", "birdmae"), ("harm", "birdmae", "perchWH"), ("birdmae", "cat"), ("harm", "birdmae", "cat"), ("harm", "cat"),
-        ("birdmae", "perchWH"), ("harm", "birdmae", "cat", "perchWH")]
+        ("birdmae", "perchWH"), ("harm", "birdmae", "cat", "perchWH"),
+        ("birdmaeF", "perchWH"), ("birdmaeF", "catF"), ("birdmaeF", "catF", "perchWH"), ("harm", "birdmaeF", "perchWH"),
+        ("catF", "perchWH"), ("harm", "birdmaeF", "catF"), ("harm", "birdmaeF", "catF", "perchWH")]
 
 
 def gate(base, voters, tau, mode):

@@ -46,6 +46,18 @@ def load_all():
     return xtr, sp, dom, xv, xt
 
 
+def full_train():
+    """Bird-MAE rows for the whole training set in training_ids.txt order (subset + train_rest shards)."""
+    ids, emb = [], []
+    for name in ("train", "train_rest"):
+        i, e = load_split(name)
+        ids += i
+        emb.append(e)
+    pos = {k: j for j, k in enumerate(ids)}
+    order = ref_ids("training_ids.txt")
+    return order, np.concatenate(emb)[[pos[k] for k in order]]
+
+
 def perch_rows():
     """Perch max-pool features aligned with the Bird-MAE rows (train subset from the round 8 clean views)."""
     ids, f = R.load_aug_split("train", "clean")
@@ -70,6 +82,7 @@ def main():
     p.add_argument("--wd", type=float, default=1e-4)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--ensemble", type=int, default=3)
+    p.add_argument("--full", action="store_true", help="train on the whole training set (needs train_rest shards)")
     p.add_argument("--concat", action="store_true", help="concatenate Perch max-pool and Bird-MAE features")
     p.add_argument("--harm", action="store_true", help="use the 102-d harmonic features instead of Bird-MAE")
     p.add_argument("--std", choices=["none", "global"], default="none")
@@ -82,6 +95,9 @@ def main():
     probe.BW = tuple(float(v) for v in a.bw.split(","))
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     xtr, sp, dom, xv, xt = load_all()
+    if a.full:
+        order, xtr = full_train()
+        sp, dom = labels(order)
     if a.harm:
         h = {}
         for sname in ("train", "test", "val"):
@@ -92,8 +108,12 @@ def main():
         a.feat = "harmonic"
     if a.concat:
         pid, pf, pv, pt = perch_rows()
-        tr_ids, _ = load_split("train")
-        assert [i.removesuffix(".wav") for i in pid] == tr_ids, "train subset order differs"
+        if a.full:
+            probe.FEAT = "pool_max"
+            pf = probe.load("training")[0].astype(np.float32)
+        else:
+            tr_ids, _ = load_split("train")
+            assert [i.removesuffix(".wav") for i in pid] == tr_ids, "train subset order differs"
         xtr, xv, xt = (np.concatenate([u, b], 1) for u, b in ((pf, xtr), (pv, xv), (pt, xt)))
         a.feat = "perch+birdmae"
     if a.std == "global":
