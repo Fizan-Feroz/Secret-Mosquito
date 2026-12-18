@@ -1,0 +1,52 @@
+{
+ "REF (clean)": {
+  "unseen_A": 0.3570988440093503,
+  "unseen_B": 0.3537822982003511,
+  "unseen_full": 0.35547001524744165,
+  "seen_full": 0.8246646250752724,
+  "rec_gambiae": 0.029339853300733496,
+  "rec_arabiensis": 0.056043956043956046,
+  "pred_count_gambiae": 3826,
+  "pred_count_arabiensis": 759
+ },
+ "whitened view only": {
+  "unseen_A": 0.3512691791729617,
+  "unseen_B": 0.34217567273922966,
+  "unseen_full": 0.34674194439463313,
+  "seen_full": 0.5692517250365361,
+  "rec_gambiae": 0.017114914425427872,
+  "rec_arabiensis": 0.033516483516483515,
+  "pred_count_gambiae": 1104,
+  "pred_count_arabiensis": 243
+ },
+ "clean 0.75 + whitened 0.25": {
+  "unseen_A": 0.36032068774607967,
+  "unseen_B": 0.33964569764549674,
+  "unseen_full": 0.350016449315499,
+  "seen_full": 0.8303786056496398,
+  "rec_gambiae": 0.02567237163814181,
+  "rec_arabiensis": 0.0478021978021978,
+  "pred_count_gambiae": 3721,
+  "pred_count_arabiensis": 652
+ },
+ "clean 0.50 + whitened 0.50": {
+  "unseen_A": 0.36058735040271794,
+  "unseen_B": 0.35054496428982235,
+  "unseen_full": 0.3556074954910411,
+  "seen_full": 0.76846740175921,
+  "rec_gambiae": 0.02078239608801956,
+  "rec_arabiensis": 0.04065934065934066,
+  "pred_count_gambiae": 2979,
+  "pred_count_arabiensis": 415
+ },
+ "clean 0.25 + whitened 0.75": {
+  "unseen_A": 0.3533550562588388,
+  "unseen_B": 0.350884904379873,
+  "unseen_full": 0.35213758949835305,
+  "seen_full": 0.6059615796357839,
+  "rec_gambiae": 0.018337408312958436,
+  "rec_arabiensis": 0.03736263736263736,
+  "pred_count_gambiae": 1409,
+  "pred_count_arabiensis": 266
+ }
+}

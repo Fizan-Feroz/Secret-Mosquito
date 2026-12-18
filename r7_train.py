@@ -159,6 +159,9 @@ def run(args):
     aug_mask = None
     if args.aug:
         ax, asp, adom = aug_rows(args.aug.split(","))
+        if args.aug_d5only:  # keep only augmented copies of D5 clips (leaves the rare non-D5 species alone)
+            keep = adom == 5
+            ax, asp, adom = ax[keep], asp[keep], adom[keep]
         aug_mask = np.concatenate([np.zeros(len(xtr), bool), np.ones(len(ax), bool)]) if args.aug_ce_only else None
         xtr = np.concatenate([xtr, ax])
         sp = np.concatenate([sp, asp])
@@ -177,6 +180,10 @@ def run(args):
         else:
             xt = z(xt_raw, g_stats)  # clustering by domain head happens after training
     seed_p, seed_v = [], []
+    ps_view, pv_view = [], []
+    if args.also_view:  # predict a second view of the same test/validation clips with the same models
+        xt_view = view_features("test", args.also_view, "test_ids.txt")
+        xv_view = view_features("val", args.also_view, "validation_ids.txt")
     for k in range(args.ensemble):
         seed = args.seed + k
         xu = xt if (args.tmmd > 0) else None
@@ -189,8 +196,14 @@ def run(args):
             xt_use = zclusters(xt_raw, kmeans_labels(dl, args.testcl))
         seed_p.append(predict_proba(model, xt_use, device))
         seed_v.append(predict_proba(model, xv, device))
+        if args.also_view:
+            ps_view.append(predict_proba(model, xt_view, device))
+            pv_view.append(predict_proba(model, xv_view, device))
     seed_p, seed_v = np.stack(seed_p), np.stack(seed_v)
     save_and_score(args, args.tag, seed_p, seed_v)
+    if args.also_view:
+        np.save(OUT / f"{args.tag}_seedprobs_{args.also_view}.npy", np.stack(ps_view).astype(np.float32))
+        np.save(OUT / f"{args.tag}_valprobs_{args.also_view}.npy", np.stack(pv_view).astype(np.float32))
     if args.selftrain > 0:
         selftrain(args, device, xtr, sp, dom, xt, xv, seed_p, seed_v)
 
@@ -210,7 +223,7 @@ def flags(args):
     transductive = (args.std == "domain" and args.testcl > 0) or args.tmmd > 0 or args.selftrain > 0
     return {"feat": args.feat, "width": args.width, "mmd": args.mmd, "coral": args.coral, "epochs": args.epochs,
             "std": args.std, "testcl": args.testcl, "testsrc": args.testsrc, "tmmd": args.tmmd,
-            "selftrain": args.selftrain, "ls": args.ls, "aug": args.aug, "aug_ce_only": args.aug_ce_only, "testview": args.testview, "seeds": args.ensemble, "step": args.step,
+            "selftrain": args.selftrain, "ls": args.ls, "aug": args.aug, "aug_ce_only": args.aug_ce_only, "aug_d5only": args.aug_d5only, "testview": args.testview, "seeds": args.ensemble, "step": args.step,
             "transductive": bool(transductive)}
 
 
@@ -280,6 +293,8 @@ def main():
     p.add_argument("--tmmd", type=float, default=0.0)
     p.add_argument("--selftrain", type=int, default=0)
     p.add_argument("--aug", default="", help="comma list of augmented train views: eq1,eq2,wh")
+    p.add_argument("--aug_d5only", action="store_true", help="augment D5 clips only")
+    p.add_argument("--also_view", default="", help="also predict this test/validation view (e.g. wh) and save it")
     p.add_argument("--aug_ce_only", action="store_true", help="augmented rows count in cross-entropy only, not in MMD/CORAL")
     p.add_argument("--testview", default="clean", help="test/validation view: clean or wh")
     p.add_argument("--step", default="")

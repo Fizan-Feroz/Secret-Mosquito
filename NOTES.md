@@ -363,3 +363,69 @@ Findings:
 - Only the CORAL member was trained for the EQ-only and whitened-only variants; the 60-epoch and width-1024 members, and the 9-model pooled variants in `run_r8.sh`, were not run after the diagnosis above.
 
 What remains: nothing blocks resuming. Extraction is complete and cached. Ideas not tried: milder EQ (the +-12 dB plus shelves used here may be too strong), augmenting only D5 rows, EQ applied to clips at test time as a view ensemble, and attention pooling after a full-training-set spatial cache.
+
+## Round 9 (test-time views, D5-only augmentation, second model: Bird-MAE-Large; exploratory)
+
+Protocol as round 7: choose on half A of the test clips, report half B once with a 95% bootstrap interval. All numbers are unseen-domain balanced accuracy (BA) unless stated. Every pick below is best-of-N over the candidates named, so it is exploratory.
+
+### Official target, checked this round
+The official results page (https://biodcase.github.io/challenge2026/task5-results, read through a sub-agent) lists the first-place team, Shestakov_JKU, at **0.313** unseen BA, seen BA 0.651, domain-shift gap (DSG) 0.338, on the challenge evaluation set; the baseline is 0.172. Their system is described there as a softmax-mean seed ensemble on Perch 2.0 (1536-d) and Bird-MAE-Large (1024-d) embeddings plus a "unanimous-3 agreement gate (foreground-harmonic voter)". The 2-voter variant is another submission. The page does not say what the gate outputs when voters disagree, and the report PDF text could not be read. A figure of 0.362 for the winner was not found anywhere; it is unverified. Our numbers are on the development test split, not the evaluation set, so they are not directly comparable with 0.313.
+
+### Quick checks on the cached views
+Test-time views, no retraining (the three REF members re-run with `--also_view wh`; stored REF reproduced to 1.8e-7):
+
+| Variant | A | B | Full | Seen |
+|---|---|---|---|---|
+| REF, clean test view | 0.3571 | 0.3538 | 0.3555 | 0.8247 |
+| whitened test view only | 0.3513 | 0.3422 | 0.3467 | 0.5693 |
+| clean 0.75 + whitened 0.25 | 0.3603 | 0.3396 | 0.3500 | 0.8304 |
+| clean 0.50 + whitened 0.50 (called REFview) | 0.3606 | 0.3505 | 0.3556 | 0.7685 |
+| clean 0.25 + whitened 0.75 | 0.3534 | 0.3509 | 0.3521 | 0.6060 |
+
+A-pick: REFview, B 0.3505 [0.3254, 0.3739]. The A gain over REF is 0.0035 and B is 0.003 lower, with seen BA down 0.056. No real gain. The probe was trained on clean clips, so the whitened view alone costs seen BA heavily.
+
+Augmentation from D5 rows only (CORAL member, cross-entropy only, 3 seeds; reference without augmentation A 0.3526, B 0.3497):
+
+| Augmented D5 copies | A | B | Full | Seen |
+|---|---|---|---|---|
+| EQ x2 | 0.3021 | 0.3048 | 0.3034 | 0.8230 |
+| whitened | 0.3190 | 0.3398 | 0.3294 | 0.8233 |
+| EQ x2 + whitened | 0.2592 | 0.2658 | 0.2625 | 0.8209 |
+
+Leaving the rare non-D5 species out of the augmentation keeps seen BA at 0.82 but unseen BA is still below the unaugmented member. Augmentation does not help.
+
+### Second model: Bird-MAE-Large
+- Weights: `DBD-research-group/Bird-MAE-Large` on Hugging Face, `model.safetensors`, 1,211,391,512 bytes, no login, not gated, no licence tag found. Only the weights were downloaded (not committed; fetch from `https://huggingface.co/DBD-research-group/Bird-MAE-Large/resolve/main/model.safetensors` into `models/birdmae/`). The repo's own Python was never run: `embed_birdmae.py` has its own ViT-L loader.
+- Loader check (`check_birdmae.py`): strict state-dict load passes (302.8M parameters); outputs finite; fp16 autocast vs fp32 cosine 0.9999999; leave-one-out 1-NN species accuracy 0.622 on 360 clips (chance 0.111). Input: 32 kHz, 5 s tiled windows as for Perch, Kaldi fbank (128 mel, 10 ms shift), normalised with mean -7.2 and std 4.43 x 2; embedding = layer-normalised mean of the 256 patch tokens; windows averaged per clip. The fbank is padded with the clip minimum, not the batch minimum the reference class uses, which only differs for multi-clip batches.
+- Extraction: 31,308 training-subset clips, 27,217 test, 30,516 validation = 89,041 clips in 1000-clip shards (`data/birdmae/`, resumable), about 38 minutes at ~40 clips/s while the GPU was shared. `torchaudio==2.8.0` (no deps) and `safetensors` were installed in the venv.
+- Probe: the REF recipe (`r9_bird.py`, `train2` from `r7_train.py`), trained on the 31,308-clip subset only, 3 seeds.
+
+| Bird-MAE probe | A | B | Full | Seen | gambiae rec. | arabiensis rec. |
+|---|---|---|---|---|---|---|
+| MMD 1.0 + CORAL 0.5, 30 epochs | 0.1965 | 0.1962 | 0.1964 | 0.7345 | 0.137 | 0.030 |
+| MMD 1.0 + CORAL 0.5, 100 epochs | 0.2082 | 0.2069 | 0.2075 | 0.7498 | 0.156 | 0.016 |
+| MMD 1.0, 100 epochs | 0.2094 | 0.2081 | 0.2088 | 0.7497 | 0.154 | 0.016 |
+| cross-entropy only, 100 epochs | 0.1926 | 0.1972 | 0.1949 | 0.8370 | 0.000 | 0.000 |
+| MMD + CORAL, width 1024, 100 epochs | 0.2085 | 0.2138 | 0.2111 | 0.7564 | 0.200 | 0.024 |
+| mean of the three 100-epoch MMD runs (BMens) | 0.2083 | 0.2116 | 0.2100 | 0.7535 | 0.176 | 0.018 |
+
+Bird-MAE alone is far below Perch (0.21 against 0.355 unseen, 0.75 against 0.82 seen), so the 31k subset and a single mean-pooled vector are weak here. MMD matters: cross-entropy only never predicts An. gambiae or arabiensis. Its gambiae recall (0.15 to 0.20) is much higher than Perch's 0.03.
+
+### Combination with Perch (`r9_combine.py`, 112 candidates)
+Rules: weighted probability average, weighted geometric mean, and agreement gates (agree: shared label; disagree: Bird-MAE, the more confident model with Bird-MAE confidence scaled, the weighted average, or a joint-confidence threshold). A gate that falls back to Perch on disagreement is Perch alone by construction.
+
+| Candidate | A | B | Full | Seen | gambiae rec. | arabiensis rec. |
+|---|---|---|---|---|---|---|
+| Perch REF alone | 0.3571 | 0.3538 | 0.3555 | 0.8247 | 0.029 | 0.056 |
+| REF + BMens, average, Perch weight 0.7 | 0.3644 | 0.3543 | 0.3594 | 0.8262 | 0.031 | 0.049 |
+| REF + BMens, average 0.5 (best A for plain REF) | 0.3648 | 0.3392 | 0.3520 | 0.8291 | 0.038 | 0.035 |
+| **A-picked: REFview + BMens, geometric mean 0.7** | **0.3707** | **0.3572** | 0.3640 | 0.7999 | 0.024 | 0.039 |
+| B-picked (swap): REFview + bm_mmd_ep100, gate "more confident, Bird scaled 0.75" | 0.3671 | 0.3608 | 0.3640 | 0.7696 | 0.021 | 0.038 |
+
+- A-picked result: B **0.3572**, 95% bootstrap [0.3360, 0.3775]. REF alone is B 0.3538. The difference (+0.003) is far inside the interval. **No A-picked result exceeds 0.362 on B.** The swap pick gets A 0.3671 [0.3424, 0.3911] when reported on A; its B number is the pick score, so it is optimistic.
+- A and B differ by up to 0.015 for the same candidate (average 0.5: A 0.3648, B 0.3392), so single-half differences below about 0.01 are noise. Combining helps only a little and not reliably.
+- Gates behave like averages: they only matter when the two models disagree, and the Bird-MAE model is much weaker. The Bird-MAE gambiae signal does not survive combining; both Anopheles recalls stay at 0.02 to 0.06.
+- Not done: the winner's third voter (a hand-built foreground-harmonic classifier) and Bird-MAE fine-tuning or seed ensembles on the full 213k training set. The 3-voter option exists in `r9_combine.py` (`--third`) but was not run.
+- After this round `r7_report.py` over 48 rows gives Spearman(ATC, A) 0.357 (p 0.013) and Spearman(agreement, A) -0.058; the all-rows A-pick there is unchanged (REF+lame10@0.1), since the round 9 combination rows live in `results_r9.json`, not in `results_r7.jsonl`.
+
+Files: `embed_birdmae.py`, `check_birdmae.py`, `r9_bird.py`, `r9_combine.py`, `r9_views.py`, `run_r9.sh`, `results_r9.json`, `results_r9_views.json`; `r7_train.py` gained `--aug_d5only` and `--also_view`.
