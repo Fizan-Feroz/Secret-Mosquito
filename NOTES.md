@@ -587,3 +587,30 @@ Domain translation, all variants (REF CORAL member recipe, 3 seeds; unaugmented 
 All about 0.30, below the unaugmented member: the mean D1-minus-D5 shift estimated from three shared species does not look like the real gambiae / arabiensis D1 shift, and the extra D1-labelled rows enter MMD/CORAL. Not useful.
 
 Status at the 10:10 UTC checkpoint: the best A-picked B is 0.4170 (seen BA kept at 0.847; cross-fit 0.4263) or 0.4237 without a seen-BA floor (seen 0.624; cross-fit 0.4368). Both come from the uniform-target prior correction; gambiae and arabiensis recall are 0.09 and 0.18 at best with the seen floor. Not tried: using the held-out-domain structure of the benchmark (each species has one unseen domain) as a prior, which would be a protocol-aware oracle and not a deployable rule.
+
+## Leakage audit (2026-12-18)
+
+Code read: `protocol.py`, `probe.py`, `r7_train.py`, `r10_prior.py`, `r10_final.py`, `r11.py`, `r11b.py`. Nothing was run; the data and `outputs_r7/` were not available. Findings come from the code and these notes.
+
+**Verdict:** no test label is used to train a model or inside a candidate, but the A/B protocol controls much less than rounds 7 to 11 imply. Treat REF (0.3555) and the domain-prior corrections (0.395 to 0.437) as in-sample tuning scores, not estimates for a new recording site.
+
+Serious:
+1. **Half B is not held out.** B is reported every round and each round's design follows from the previous one. Round 9's A-pick (the gate) becomes a base in rounds 10 and 11, and the swap picks (pick on B, report A) put B's labels into selection. Treat A+B as one tuning set.
+2. **Both halves come from the same sites, probably the same recordings.** There is no recording id and the split is stratified by species x domain (stated in `protocol.py`). A-to-B agreement shows consistency within D1, not transfer to another site. Bootstrap intervals resample clips, so they are too narrow; the effective sample size is closer to the number of recordings.
+3. **The correction was designed from test labels.** `r10_diag.py` read unseen-clip confusions off test labels (gambiae 67% predicted aegypti), and the correction targets exactly that. The genus, f0, EM, OT and domain-shift ideas were also judged on test labels. No A/B split protects against this.
+4. **The prior correction uses how the benchmark was built.** A species absent from a domain in training is, by construction, that species' unseen test cell, so boosting "species rare in the detected domain" boosts the held-out cells. Round 11b (uniform target prior) leans on this more than the round 10 rule. On a real new site the signal may not exist.
+5. **REF was picked on the full test set before A/B existed.** Rounds 4 to 6 chose max-pool, MMD 1.0, width 512, CORAL and 60 epochs on full-test unseen BA (about 30 configs). Round 7 re-scored REF, but both halves were already inside that selection. Likely a small bias (the MMD sweep is a plateau from 0.75 to 1.25), not zero.
+
+Moderate:
+6. `domq_test_mlp.npy` and `domq_test_knn.npy` are only loaded; no script in the repo creates them, so "trained on training clips only" cannot be verified. Classifiers were also chosen after looking at D1 recall on test.
+7. Candidate counts are large and selection repeats (270, 370, 338, 116 across rounds; tau and cap picks sit at grid edges in places).
+8. The `seen >= 0.80` filter in round 11b uses test seen-clip scores, so it is itself a selection step.
+9. `r7_train.py` with `--std domain` uses validation domain ids at inference. Affects only rows already ruled out.
+
+Clean: no training on validation or test; fixed epochs with no early stopping on test; transductive rows are flagged and label-free; the train/validation/test split is the official one; `--dshift` uses training clips only.
+
+Recommended next steps:
+- Add the script that makes the domain classifiers and re-run it from scratch.
+- Check the correction on training sites: leave out D2, D3 or D4, retrain the domain classifier, apply the rule, and confirm it helps without retuning.
+- Fix one tau and one cap now, then score once on the BioDCASE evaluation set (Zenodo record 20478577).
+- Report 0.355, 0.395 and 0.437 as exploratory tuning-set scores, with caveats 1 to 4.
