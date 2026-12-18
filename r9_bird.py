@@ -46,6 +46,15 @@ def load_all():
     return xtr, sp, dom, xv, xt
 
 
+def perch_rows():
+    """Perch max-pool features aligned with the Bird-MAE rows (train subset from the round 8 clean views)."""
+    ids, f = R.load_aug_split("train", "clean")
+    probe.FEAT = "pool_max"
+    xt, _, _ = probe.load("test")
+    xv, _, _ = probe.load("validation")
+    return ids, f, xv.astype(np.float32), xt.astype(np.float32)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--mmd", type=float, default=1.0)
@@ -61,6 +70,8 @@ def main():
     p.add_argument("--wd", type=float, default=1e-4)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--ensemble", type=int, default=3)
+    p.add_argument("--concat", action="store_true", help="concatenate Perch max-pool and Bird-MAE features")
+    p.add_argument("--harm", action="store_true", help="use the 102-d harmonic features instead of Bird-MAE")
     p.add_argument("--std", choices=["none", "global"], default="none")
     p.add_argument("--step", default="9b")
     p.add_argument("--tag", required=True)
@@ -71,6 +82,20 @@ def main():
     probe.BW = tuple(float(v) for v in a.bw.split(","))
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     xtr, sp, dom, xv, xt = load_all()
+    if a.harm:
+        h = {}
+        for sname in ("train", "test", "val"):
+            z = np.load(ROOT / f"data/harm/{sname}.npz")
+            h[sname] = (z["ids"].tolist(), z["harm"].astype(np.float32))
+        assert [i.removesuffix(".wav") for i in h["train"][0]] == load_split("train")[0]
+        xtr, xt, xv = h["train"][1], h["test"][1], h["val"][1]
+        a.feat = "harmonic"
+    if a.concat:
+        pid, pf, pv, pt = perch_rows()
+        tr_ids, _ = load_split("train")
+        assert [i.removesuffix(".wav") for i in pid] == tr_ids, "train subset order differs"
+        xtr, xv, xt = (np.concatenate([u, b], 1) for u, b in ((pf, xtr), (pv, xv), (pt, xt)))
+        a.feat = "perch+birdmae"
     if a.std == "global":
         st = R.zfit(xtr)
         xtr, xv, xt = R.z(xtr, st), R.z(xv, st), R.z(xt, st)

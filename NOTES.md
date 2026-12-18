@@ -429,3 +429,36 @@ Rules: weighted probability average, weighted geometric mean, and agreement gate
 - After this round `r7_report.py` over 48 rows gives Spearman(ATC, A) 0.357 (p 0.013) and Spearman(agreement, A) -0.058; the all-rows A-pick there is unchanged (REF+lame10@0.1), since the round 9 combination rows live in `results_r9.json`, not in `results_r7.jsonl`.
 
 Files: `embed_birdmae.py`, `check_birdmae.py`, `r9_bird.py`, `r9_combine.py`, `r9_views.py`, `run_r9.sh`, `results_r9.json`, `results_r9_views.json`; `r7_train.py` gained `--aug_d5only` and `--also_view`.
+
+### Round 9b: the winner's gate rule, harmonic voter, concatenated probe
+
+Source: the first-place team's public code (github.com/aptemvs/Cross-Domain-Mosquito-Species-Classification), read only through a sub-agent, nothing run; their report PDF was unreadable, and the files for how checkpoints were produced were not read.
+- Gate (`models/stacking.py` unanimous_gate): base = Perch probe softmax. Voters (their "arms"): harmonic (102-d, small MLP), Bird-MAE (1024-d), background-whitened (257-d). `fire` = all voters share the argmax AND the smallest of the voters' top probabilities is above tau (default 0.3). Where fired, the output is the mean of the voters' softmax vectors (the base is not in the mean); everywhere else it is the unchanged Perch base. Test time is plain eval with no TTA; tau and the seed set are not justified in the files read. Their README reports base Perch 0.318 and gate 0.362 on the development test (not re-run here).
+- Harmonic feature (`analysis/extract_harmonic_fg_full.py`): 16 kHz mono, 1 s, peak-normalised; STFT 512/128; mean log-spectrum over the loudest 50% of frames; cepstrum liftered to quefrencies 13..105 (93 values); YIN f0 150-1200 Hz (median, std, voiced fraction); six harmonic amplitudes of the whitened spectrum at k*f0 -> 102-d. The files do not show whether their deployed voter used this foreground variant or the whole-clip one.
+- Our version: `embed_harm.py` re-implements this from that description (89,041 clips, 0.13 s/clip on 8 processes, no zero rows). Our "bgwhiten 257-d" voter is unknown to us; the stand-in is the Perch REF members applied to the whitened test view (`perchWH`), which is a different thing.
+
+Probes (REF recipe, 3 seeds, train subset only unless noted):
+
+| Probe | A | B | Full | Seen |
+|---|---|---|---|---|
+| harmonic 102-d, CE only, 60 ep, width 256 | 0.1714 | 0.2124 | 0.1918 | 0.7612 |
+| harmonic 102-d, MMD + CORAL | 0.1395 | 0.1371 | 0.1383 | 0.6945 |
+| Perch max-pool + Bird-MAE concat, MMD + CORAL, 100 ep | 0.2637 | 0.2631 | 0.2634 | 0.8673 |
+
+The concatenated probe on the 31k subset is far below Perch REF (trained on 213k), so the subset size, not the feature set, is the limit. `cat_mmd_ep100` also ran; see `results_r7.jsonl`.
+
+Gate rule on our probes (`r9_gate.py`, 170 candidates = base x voter set x tau x fire mode; REF as base unless stated). Their default tau 0.3 with the mean-of-voters rule:
+
+| Voters | Fired | A | B | Full | Seen |
+|---|---|---|---|---|---|
+| harmonic + Bird-MAE | 63% | 0.3499 | 0.3546 | 0.3522 | 0.8265 |
+| harmonic + Bird-MAE + Perch-whitened | 41% | 0.3604 | 0.3603 | 0.3604 | 0.8261 |
+| Bird-MAE + Perch-whitened | 49% | 0.3623 | 0.3640 | 0.3632 | 0.8150 |
+
+- **A-picked: base REF, voters Bird-MAE + Perch-whitened view, tau 0.0, mean-of-voters: A 0.3634, B 0.3636, 95% bootstrap [0.3366, 0.3875]; seen 0.8126; gambiae recall 0.028, arabiensis 0.050.** Perch REF alone is B 0.3538. This is the first A-picked B above 0.362, by 0.002, and the interval spans 0.337 to 0.387, so it is not a reliable win; it is best-of-170 and half of the voters' strength comes from a second Perch model, not from Bird-MAE or the harmonic feature.
+- The harmonic voter does not help on our features: sets containing it are no better than without it. Anopheles recalls do not move (0.03 and 0.05).
+- Swap (pick on B, report A): the same voters with the mean+base mode, A 0.3617 [0.3387, 0.3854].
+
+Step 4 (extend Bird-MAE to the rest of the training set): extraction of the remaining 182,339 clips started at ~76 clips/s (`embed_birdmae.py --splits train_rest`, resumable, `data/birdmae/train_rest/`).
+
+Files added: `embed_harm.py`, `r9_gate.py`, `results_r9_gate.json`; `r9_bird.py` gained `--harm` and `--concat`.

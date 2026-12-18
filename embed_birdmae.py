@@ -142,7 +142,9 @@ def main():
     ap.add_argument("--splits", nargs="+", default=["train", "test", "val"])
     a = ap.parse_args()
     model = load_model()
-    plan = {"train": subset_ids(), "test": load_ids("Test"), "val": load_ids("Validation")}
+    sub = set(subset_ids())
+    plan = {"train": subset_ids(), "test": load_ids("Test"), "val": load_ids("Validation"),
+            "train_rest": [i for i in load_ids("Training") if i not in sub]}  # rest of the training set (round 9 step 4)
     for s in a.splits:
         print(f"[{s}] {len(plan[s])} clips", flush=True)
         run_split(model, s, plan[s])
