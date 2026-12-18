@@ -257,3 +257,78 @@ Notes:
 - Masked max is slightly better than full max, within seed noise.
 - Mixup lowered unseen BA. Bandwidth variants did not beat the default.
 - Best numbers are unchanged from round 5: ensemble CORAL + 60 epochs + width 1024, 0.3555 unseen, 0.8247 seen. Test-picked.
+
+## Round 7 (honest A/B protocol, exploratory)
+
+Goal from the user: beat the BioDCASE winner's 0.362 dev-test unseen BA with an honest selection protocol. The 0.362 figure comes from the other session's note and has not been checked against the challenge sources.
+
+Protocol (`protocol.py`):
+- Dev-test clips split into halves A and B, stratified by species x domain, seed 0 (`splits/halfAB.json`; A 13612 clips, B 13605; unseen clips A 2102, B 2100). The metadata has no source-recording id, so clips of one recording can fall in both halves. Choosing on A and reporting B therefore controls clip-level selection noise only. Both halves come from the same unseen sites, so site-level selection bias is not controlled.
+- Every row: 3 seeds minimum (one row pools 9). Unseen BA on A, B and full test; seen BA; recall for An. gambiae and An. arabiensis on their unseen clips; ATC (threshold on seen validation max-softmax, applied to all test clips); mean pairwise seed agreement on all test clips.
+- TRANSDUCTIVE rows use all dev-test clips as one pool, with no labels, no domain ids and no seen/unseen flag. Per-condition test standardisation, transductive MMD, self-training, EM and LAME are transductive.
+- REF = round 5 ensemble (CORAL 0.5, 60 epochs, width 1024; MMD 1.0, max-pool), re-trained and re-scored under the protocol.
+- ATC for adjusted rows: logit adjustment and BCTS apply the same transform to validation; EM and LAME leave validation probabilities unchanged. Seed agreement for post-hoc rows is inherited from the base seeds.
+- The probe samples classes by uniform random permutation, so class frequencies follow the training set (no class balancing).
+- Validation max-pool features were added (`embed_val.py`) so ATC has seen-validation probabilities.
+
+Results, all rows (one row per method; best-of-many selection applies):
+
+| Row | Step | TRANSDUCTIVE | Unseen A | Unseen B | Unseen full | Seen | Rec gambiae | Rec arabiensis | ATC | Agreement |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ref_coral | REF |  | 0.3526 | 0.3497 | 0.3512 | 0.8186 | 0.027 | 0.077 | 0.7967 | 0.9512 |
+| ref_ep60 | REF |  | 0.3502 | 0.3505 | 0.3504 | 0.8298 | 0.031 | 0.045 | 0.7957 | 0.9424 |
+| ref_w1024 | REF |  | 0.3591 | 0.3352 | 0.3472 | 0.8232 | 0.023 | 0.065 | 0.7972 | 0.9479 |
+| REF | 1 |  | 0.3571 | 0.3538 | 0.3555 | 0.8247 | 0.029 | 0.056 | 0.7971 | 0.9432 |
+| REF+la0.5 | 1 |  | 0.3007 | 0.2803 | 0.2905 | 0.8361 | 0.010 | 0.024 | 0.8019 | 0.9432 |
+| REF+la1 | 1 |  | 0.2369 | 0.2286 | 0.2328 | 0.8398 | 0.000 | 0.001 | 0.8405 | 0.9432 |
+| REF+bcts | 1 |  | 0.3560 | 0.3430 | 0.3495 | 0.8257 | 0.018 | 0.049 | 0.7963 | 0.9432 |
+| REF+em | 1 | YES | 0.2302 | 0.2478 | 0.2390 | 0.7843 | 0.002 | 0.000 | 0.8497 | 0.9432 |
+| REF+lame5 | 1 | YES | 0.3478 | 0.3377 | 0.3428 | 0.7441 | 0.004 | 0.007 | 0.9400 | 0.9432 |
+| REF+lame10 | 1 | YES | 0.3240 | 0.3038 | 0.3139 | 0.6876 | 0.004 | 0.000 | 0.9713 | 0.9432 |
+| REF+lame5@0.1 | 4 | YES | 0.3624 | 0.3439 | 0.3532 | 0.8184 | 0.023 | 0.055 | 0.8152 | 0.9432 |
+| REF+lame5@0.25 | 4 | YES | 0.3628 | 0.3425 | 0.3527 | 0.8098 | 0.021 | 0.048 | 0.8429 | 0.9432 |
+| REF+lame5@0.5 | 4 | YES | 0.3527 | 0.3458 | 0.3493 | 0.7879 | 0.017 | 0.031 | 0.8850 | 0.9432 |
+| REF+lame10@0.1 | 4 | YES | 0.3640 | 0.3432 | 0.3537 | 0.8133 | 0.020 | 0.052 | 0.8329 | 0.9432 |
+| REF+lame10@0.25 | 4 | YES | 0.3557 | 0.3445 | 0.3501 | 0.7875 | 0.016 | 0.025 | 0.8812 | 0.9432 |
+| REF+lame10@0.5 | 4 | YES | 0.3399 | 0.3287 | 0.3343 | 0.7465 | 0.004 | 0.003 | 0.9386 | 0.9432 |
+| s2_none | 2 |  | 0.3516 | 0.3469 | 0.3493 | 0.8192 | 0.024 | 0.071 | 0.7957 | 0.9509 |
+| s2_global | 2 |  | 0.3298 | 0.3532 | 0.3415 | 0.8411 | 0.018 | 0.057 | 0.8009 | 0.9183 |
+| s2_dom_k5 | 2 | YES | 0.3030 | 0.3355 | 0.3192 | 0.7737 | 0.066 | 0.086 | 0.7239 | 0.8627 |
+| s2_dom_k8 | 2 | YES | 0.3001 | 0.3011 | 0.3006 | 0.6774 | 0.073 | 0.084 | 0.6646 | 0.8313 |
+| s2_dom_dk5 | 2 | YES | 0.3479 | 0.3625 | 0.3552 | 0.8189 | 0.022 | 0.044 | 0.7890 | 0.8890 |
+| s2_dom_dk8 | 2 | YES | 0.3586 | 0.3588 | 0.3587 | 0.8158 | 0.024 | 0.050 | 0.7869 | 0.8845 |
+| s3_t025 | 3 | YES | 0.3425 | 0.3243 | 0.3335 | 0.8187 | 0.057 | 0.300 | 0.7901 | 0.9490 |
+| s3_t05 | 3 | YES | 0.3301 | 0.3248 | 0.3275 | 0.8182 | 0.068 | 0.356 | 0.7858 | 0.9510 |
+| s3_st | 3 | YES | 0.3425 | 0.3243 | 0.3335 | 0.8187 | 0.057 | 0.300 | 0.7901 | 0.9490 |
+| s3_st_st1 | 3 | YES | 0.3258 | 0.3309 | 0.3284 | 0.8219 | 0.056 | 0.257 | 0.7861 | 0.9471 |
+| s3_st_st2 | 3 | YES | 0.3216 | 0.3310 | 0.3263 | 0.8190 | 0.061 | 0.247 | 0.7816 | 0.9462 |
+| s5_dk8_t025 | 5 | YES | 0.3347 | 0.3263 | 0.3305 | 0.8206 | 0.075 | 0.202 | 0.7757 | 0.8867 |
+| s2_dom_dk8+lame5@0.1 | 4 | YES | 0.3616 | 0.3708 | 0.3662 | 0.8093 | 0.021 | 0.042 | 0.8021 | 0.8845 |
+| s2_dom_dk8+lame10@0.1 | 4 | YES | 0.3589 | 0.3798 | 0.3693 | 0.8038 | 0.017 | 0.038 | 0.8161 | 0.8845 |
+| s5_dk8_t025+lame5@0.1 | 5 | YES | 0.3416 | 0.3362 | 0.3389 | 0.8172 | 0.066 | 0.209 | 0.7906 | 0.8867 |
+| s5_dk8_t025+lame10@0.1 | 5 | YES | 0.3479 | 0.3455 | 0.3467 | 0.8089 | 0.057 | 0.211 | 0.8031 | 0.8867 |
+
+Spearman(atc, unseen_A) over 32 rows: rho=0.256, p=0.158
+
+Spearman(agreement, unseen_A) over 32 rows: rho=0.007, p=0.968
+
+All rows: picked on A: **REF+lame10@0.1** (unseen_A=0.3640); unseen_B = 0.3432, 95% bootstrap [0.3188, 0.3671]
+
+Non-transductive rows only: picked on A: **ref_w1024** (unseen_A=0.3591); unseen_B = 0.3352, 95% bootstrap [0.3092, 0.3597]
+
+Swap, all rows: picked on B: **s2_dom_dk8+lame10@0.1** (unseen_B=0.3798); unseen_A = 0.3589, 95% bootstrap [0.3285, 0.3870]
+
+Swap, non-transductive only: picked on B: **REF** (unseen_B=0.3538); unseen_A = 0.3571, 95% bootstrap [0.3331, 0.3810]
+
+Findings:
+- REF re-scored: A 0.3571, B 0.3538, full 0.3555.
+- Logit adjustment hurt (tau 0.5: full 0.291; tau 1.0: full 0.233). BCTS alone is flat (0.350). EM prior re-estimation hurt (0.239). LAME at lambda 1 hurt (0.343 and 0.314); with lambda 0.1 it is within noise of REF (full 0.353 to 0.354).
+- Global z-score control: full 0.342. Domain z-score with test clusters from the raw embedding hurt (k=5: 0.319, k=8: 0.301). Clusters from the probe's domain-head outputs were flat to slightly better (k=5: 0.355, k=8: 0.359), within seed noise of REF.
+- Transductive MMD (weight 0.25 and 0.5) lowered unseen BA (0.334, 0.328) but raised An. arabiensis recall from about 0.07 to 0.30 and 0.36. An. gambiae recall stayed under 0.07.
+- Self-training (2 rounds on the A-best weight 0.25) did not help: full 0.333, 0.328, 0.326. The stop rule (Anopheles counts falling by more than half) never fired.
+- Stack of A-best settings (domain-head clusters k=8 + transductive MMD 0.25): 0.331, worse than either alone. Domain-head clusters k=8 plus LAME (k=5 or 10, lambda 0.1): full 0.366 and 0.369, A 0.362 and 0.359, B 0.371 and 0.380. This is the highest full-test score, but it was assembled from the best of about 30 rows, so it is optimistic.
+- ATC and seed agreement do not predict the A score across rows (Spearman values above; both near zero). ATC rises with transductive smoothing even when accuracy falls, so it is not a usable selection signal here.
+- Protocol pick on A: REF+lame10@0.1 (A 0.3640), whose B score is 0.3432 (bootstrap 95% interval 0.3188 to 0.3671), below REF's B of 0.3538. Swap (pick on B): s2_dom_dk8+lame10@0.1, A 0.3589. The A-pick interval contains 0.362.
+- Not done: attention pooling. The full Perch feature map is not cached, only max-pool and mean-over-time/max-over-frequency pools, so a learned pooling layer would need another embedding pass.
+
+Honest reading: nothing in round 7 reliably beats REF. Differences of about 0.01 are inside seed noise and the bootstrap interval half-width of about 0.025. No honest claim of beating 0.362 on dev-test.
