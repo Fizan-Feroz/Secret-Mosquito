@@ -546,3 +546,31 @@ Domain classifiers: an oversampled 5-seed MLP ensemble did not beat the single M
 - Caveats: still best-of-N on half-A pick; halves are not grouped by recording; the domain classifier's D1 recall on the test set (0.75) was looked at when choosing which classifiers to include; gambiae and arabiensis recall are still only 0.06 and 0.11, so most of the gain is on the other species. The bias-fit oracle (gambiae 0.47, arabiensis 0.58 in the first run) shows the signal is present in the probabilities and mis-scaled by domain.
 
 Files: `r10_diag.py`, `r10_prior.py`, `r10_spec.py`, `r10_final.py`, `run_r10b.sh`, `run_r10b2.sh`, `results_r10_prior.json`, `results_r10_final.json`; `r7_train.py` gained `--reweight --wcap --focal`, `r9_bird.py` gained `--reweight --focal`.
+
+## Round 11 (gambiae / arabiensis, label-free; checkpoint)
+
+Everything here is label-free: the domain classifier, species-per-domain counts and class priors come from training clips; test features are used transductively where stated; test labels only score. Halves A/B as before.
+
+Idea checks:
+1. Genus first: no. With the round 10 pick, only 14% of unseen gambiae and 14% of arabiensis clips are even predicted as Anopheles (REF: 19% and 25%); the mean Anopheles probability mass on them is 0.24 against 0.15 on D1 quinquefasciatus. The failure is at the genus level, so a genus head cannot fix a within-genus split.
+2. Wingbeat f0 per domain: no. YIN f0 medians on test clips: gambiae 162 Hz in D1 against 797 Hz in D5; arabiensis 291 against 723 Hz; the D1 values sit near the 150 Hz search floor, so the estimate is dominated by low-frequency noise, and no per-domain scalar normalisation aligns D1 with D5.
+3. Capped EM on class priors inside the D1-like test group (`r11.py`; group = 2,886 test clips the domain classifier calls D1, 87% truly D1; transductive; shift capped at |log ratio| 0.5 to 2.0): A-pick REFview + prior 0.3 + EM (cap 0.5, 3 iterations) A 0.4065, B 0.4012 [0.3790, 0.4229], cross-fit 0.3999, 60 candidates; against 0.3994 cross-fit without EM. No real gain.
+4. Sinkhorn matching of the D1-like clips to per-domain z-scored training class centroids (`r11.py`): hurts (best B 0.379 against 0.395 without it).
+5. Feature-space domain translation (`--dshift`, estimated D1-minus-D5 mean shift from the species present in both domains, added to D5 gambiae / arabiensis / quinquefasciatus rows labelled D1): first variant A 0.2974 / B 0.3068 (unaugmented member 0.3526 / 0.3497); other variants below.
+
+Uniform-target prior correction (`r11b.py`): the round 10 correction restores the global training prior in D1-like clips; here the target prior is uniform over the nine species instead, with the shift capped, adj = log p + tau * q(d|x) . clip(log(1/9) - log pi(s|d), -cap, cap). The assumption is that an unseen site has no known species mix (the rule is derived from training counts only, but it implies boosting species that are rare in the detected domain; it also boosts dirus, minimus and stephensi in D5-like clips, since they have no D5 training clips). 116 candidates = 4 bases x 4 caps x 7 taus plus the bases.
+
+| Selection | A | B | Full | Seen | gambiae | arabiensis | aegypti (D3) | CI on reported half |
+|---|---|---|---|---|---|---|---|---|
+| Perch REF | 0.3571 | 0.3538 | 0.3555 | 0.8247 | 0.029 | 0.056 | 0.83 | - |
+| round 10 pick (REFview + prior 0.3) | 0.4050 | 0.3949 | 0.4000 | 0.7485 | 0.062 | 0.108 | 0.85 | B [0.3715, 0.4182] |
+| any seen BA: pick on A: REFview + uniform cap 2, tau 1.0 | 0.4572 | **0.4237** | 0.4405 | 0.6242 | 0.097 | 0.197 | 0.63 | B [0.3937, 0.4529] |
+| any seen BA: pick on B: REFview + uniform cap 2, tau 0.75 | 0.4499 | 0.4288 | 0.4394 | 0.6565 | 0.071 | 0.165 | 0.71 | A [0.4257, 0.4746] |
+| seen >= 0.80: pick on A: gate[Bird-MAE, concat, whitened] + uniform cap 2, tau 0.75 | 0.4455 | **0.4170** | 0.4313 | 0.8469 | 0.086 | 0.182 | 0.70 | B [0.3873, 0.4439] |
+| seen >= 0.80: pick on B: same gate, tau 1.0 | 0.4357 | 0.4205 | 0.4281 | 0.8395 | 0.117 | 0.223 | 0.62 | A [0.4058, 0.4640] |
+
+Cross-fit mean (pick on A report B, pick on B report A): any seen BA **0.4368**, seen >= 0.80 **0.4263**; 116 candidates (63 satisfy the seen >= 0.80 filter, which uses test seen-clip scores to filter, so it is itself a selection step).
+
+Reading: boosting species rare in the detected domain lifts both Anopheles recalls (gambiae up to 0.12, arabiensis up to 0.22 at seen >= 0.80) and overall unseen BA, but costs aegypti recall (0.83 to 0.62-0.70) and, for the whitened-view base, seen BA. The seen-preserving gate base keeps seen BA at 0.84-0.85 (above REF). The picks sit at the edge of the tau grid in places and the intervals (width about 0.06) overlap the round 10 pick, so the step from 0.395 to 0.42 is suggestive, not established.
+
+Files: `r11.py`, `r11b.py`, `run_r11.sh`, `results_r11.json`, `results_r11b.json`; `r7_train.py` gained `--dshift --dshift_species --dshift_n`.

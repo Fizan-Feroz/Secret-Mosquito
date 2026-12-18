@@ -187,6 +187,19 @@ def run(args):
         xtr = np.concatenate([xtr, ax])
         sp = np.concatenate([sp, asp])
         dom = np.concatenate([dom, adom])
+    if args.dshift > 0:  # feature-space domain translation, estimated from training clips only
+        shared = [1, 2, 7]  # species with clips in both D1 and D5
+        delta = np.mean([xtr[(sp == s_) & (dom == 1)].mean(0) - xtr[(sp == s_) & (dom == 5)].mean(0) for s_ in shared], 0)
+        rng = np.random.default_rng(args.seed)
+        extra = []
+        for s_ in [int(v) for v in args.dshift_species.split(",")]:
+            pool = np.flatnonzero((sp == s_) & (dom == 5))
+            extra.append(rng.choice(pool, min(args.dshift_n, len(pool)), replace=False))
+        extra = np.concatenate(extra)
+        print("dshift: |delta| =", float(np.linalg.norm(delta)), "rows added", len(extra), flush=True)
+        xtr = np.concatenate([xtr, xtr[extra] + args.dshift * delta])
+        sp = np.concatenate([sp, sp[extra]])
+        dom = np.concatenate([dom, np.ones(len(extra), dtype=dom.dtype)])
     g_stats = zfit(xtr)
     xt_raw = xt
     if args.std == "global":
@@ -245,7 +258,7 @@ def flags(args):
     transductive = (args.std == "domain" and args.testcl > 0) or args.tmmd > 0 or args.selftrain > 0
     return {"feat": args.feat, "width": args.width, "mmd": args.mmd, "coral": args.coral, "epochs": args.epochs,
             "std": args.std, "testcl": args.testcl, "testsrc": args.testsrc, "tmmd": args.tmmd,
-            "selftrain": args.selftrain, "ls": args.ls, "aug": args.aug, "aug_ce_only": args.aug_ce_only, "aug_d5only": args.aug_d5only, "reweight": args.reweight, "wcap": args.wcap, "focal": args.focal, "testview": args.testview, "seeds": args.ensemble, "step": args.step,
+            "selftrain": args.selftrain, "ls": args.ls, "aug": args.aug, "aug_ce_only": args.aug_ce_only, "aug_d5only": args.aug_d5only, "reweight": args.reweight, "dshift": args.dshift, "dshift_species": args.dshift_species, "dshift_n": args.dshift_n, "wcap": args.wcap, "focal": args.focal, "testview": args.testview, "seeds": args.ensemble, "step": args.step,
             "transductive": bool(transductive)}
 
 
@@ -315,6 +328,9 @@ def main():
     p.add_argument("--tmmd", type=float, default=0.0)
     p.add_argument("--selftrain", type=int, default=0)
     p.add_argument("--aug", default="", help="comma list of augmented train views: eq1,eq2,wh")
+    p.add_argument("--dshift", type=float, default=0.0, help="scale of the D1-minus-D5 feature shift added to synthetic D1 rows")
+    p.add_argument("--dshift_species", default="3,4,5")
+    p.add_argument("--dshift_n", type=int, default=5000)
     p.add_argument("--reweight", choices=["none", "class", "cell"], default="none")
     p.add_argument("--wcap", type=float, default=20.0)
     p.add_argument("--focal", type=float, default=0.0)
