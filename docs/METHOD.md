@@ -1,0 +1,264 @@
+# Method, parameters, commands and results (BioDCASE 2026 CD-MSC, unseen-site mosquito species classification)
+
+This file lets you rebuild every number in the repository. `NOTES.md` holds the round-by-round log; this file holds the settled recipe.
+Paths are relative to the project folder (`C:\Projects\Mosquito-FIzan` on the machine that produced the results). This repository mirrors the code and result files, without data, caches or model weights.
+
+**Read the "Leakage audit" section (8) first.** Every score above 0.36 in this repository was reached with some use of test-set labels in the choice of the method or its strength, and is labelled exploratory. The only numbers chosen without test labels are the frozen settings in section 1.
+
+---
+
+## 1. Headline (no test-based choice of the setting)
+
+The setting was chosen from training data only (held-out training domains, section 7.2), frozen, then scored once on the full test set (27,217 clips; 4,202 unseen-domain clips; 23,015 seen-domain clips).
+
+| Base | Correction | Unseen BA | Block-bootstrap 95% CI (K=100) | Seen BA | gambiae recall | arabiensis recall | aegypti (D3) recall |
+|---|---|---|---|---|---|---|---|
+| Perch REF | none | 0.3555 | [0.310, 0.399] | 0.8247 | 0.029 | 0.056 | 0.828 |
+| gate[Bird-MAE, concat, whitened] | none | 0.3612 | [0.317, 0.404] | 0.8412 | 0.029 | 0.054 | 0.833 |
+| Perch REF | uniform-target, cap 3, tau 0.15 | 0.3709 | [0.326, 0.413] | 0.8286 | 0.040 | 0.094 | 0.839 |
+| **gate + uniform-target, cap 3, tau 0.15 (headline)** | frozen from held-out training domains | **0.3770** | **[0.333, 0.419]** | **0.8447** | 0.039 | 0.088 | 0.844 |
+| gate + global-target prior, tau 0.15 | frozen from held-out training cells (second test-free setting) | 0.3845 | [0.341, 0.428] | 0.8412 | 0.039 | 0.091 | 0.870 |
+
+Two test-free rules were tried (held-out domains and held-out species-by-domain cells). The held-out-domain rule is the headline because the audit asked for it. The gain over the same base without correction is +0.016 (headline) and +0.023 (cells). The intervals overlap heavily, so this is a modest improvement, not a significant one. Recall of gambiae and arabiensis stays below 0.10, which is the real problem (section 9).
+
+For context only: the official BioDCASE winner reports 0.313 on the evaluation set and the task paper's baseline about 0.296. Our development-test numbers are not comparable with those (different set, our own seen/unseen definition; the evaluation labels are not public, section 6).
+
+---
+
+## 2. Data
+
+* Source: BioDCASE 2026 Cross-Domain Mosquito Species Classification development set (Zenodo record 20478577, CC-BY-4.0). 271,380 clips, 9 species, 5 domains (recording sites or devices).
+* File names are `S_<species 1..9>_D_<domain 1..5>_<clip index>.wav`. The metadata has no recording id.
+* Official lists in `CD-MSC/Development_data/metadata/`: `Training_ids.txt` (213,646 clips), `Validation_ids.txt` (30,516), `Test_ids.txt` (27,217), `TrainVal_ids.txt`. (`wc -l` on our id copies reads one lower because the last line has no newline.) Embedding order follows `data/perch_embeddings/{training,validation,test}_ids.txt`.
+* Species ids: 1 aegypti, 2 albopictus, 3 quinquefasciatus, 4 gambiae, 5 arabiensis, 6 dirus, 7 pipiens, 8 minimus, 9 stephensi.
+* Training counts, species by domain D1..D5: aegypti [95,0,0,19,64137]; albopictus [67,0,15,0,14500]; quinquefasciatus [0,0,0,12,56733]; gambiae [0,0,0,0,37011]; arabiensis [0,0,0,0,16630]; dirus [76,0,0,0,0]; pipiens [52,52,0,0,23328]; minimus [176,0,170,49,0]; stephensi [168,178,179,0,0]. D5 holds about 98% of the training clips.
+* **Unseen-domain definition used for scoring** (one designated unseen domain per species): aegypti D3, albopictus D2, quinquefasciatus D1, gambiae D1, arabiensis D1, dirus D4, pipiens D3, minimus D2, stephensi D4. Test clips of a species in its designated domain are "unseen"; all other test clips are "seen".
+* **Metric**: balanced accuracy = mean over species of per-species recall, computed separately over the unseen clips (BA_unseen, the ranking metric) and the seen clips (BA_seen). Code: `protocol.py` (`ba`, `score`).
+* **31,308-clip training subset** (used by the Bird-MAE subset probes and the audio-view embeddings): all 1,308 non-D5 training clips plus 30,000 D5 clips. D5 clips are drawn species-balanced: 3,333 (= 30,000 // 9) per species with `numpy.random.default_rng(0).choice(pool, k, replace=False)`, then the remainder up to 30,000 from the leftover D5 clips with the same generator. Species with fewer D5 clips contribute all they have. Code: `embed_aug.py:subset_ids` (cached in `data/aug/train_subset_ids.txt`).
+* **A/B halves** (`splits/halfAB.json`): the test set split in two, stratified by species x domain, seed 0. **Not grouped by recording.** Protocol: pick a method on A, report on B; swap = pick on B and report on A; cross-fit = mean of the two. Code in `protocol.py`: `score`, `bootstrap_ci` (1,000 clip-level resamples), `load_half`, `test_meta`, `agreement`, `atc`.
+
+---
+
+## 3. Features
+
+### 3.1 Perch 2.0 (main features): `embed_perch.py`, `embed_variants.py`
+* Model: Perch 2.0, ONNX file `models/perch/perch_v2_no_dft.onnx`, run with onnxruntime CUDA.
+* Audio: mono (channel mean). Any rate other than 8 kHz is first resampled to 8 kHz (so bandwidth does not reveal the domain), then to 32 kHz (`soxr`).
+* Windows: 5 s (160,000 samples). Clips shorter than 5 s are **tiled** (repeated, not zero-padded). Longer clips are cut into consecutive 5 s windows and the last one is filled by tiling (`np.resize`).
+* Embedding: 1536-d. Baseline = mean over windows. **`pool_max` = max-pool over windows** (`embed_variants.py`). All current results use `pool_max`.
+* Storage: `data/perch_embeddings/` and `data/perch_variants/`. Not in the repository.
+
+### 3.2 Background-whitened view ("wh"): `embed_aug.py`
+Per clip at 32 kHz: STFT with `nperseg = min(1024, max(64, 2^floor(log2 n)))`, overlap 3/4; RMS spectrum over time; median filter along frequency with width 1500 Hz (odd number of bins, at least 3, reflect mode); floor the background at `1e-3 * max + 1e-12`; divide the STFT by it; inverse STFT; rescale to the clip's original RMS; tile and embed with Perch as in 3.1. Views computed: `clean`, `wh`, and two random-EQ views `eq1`, `eq2` (these hurt and are not used). Test and validation get `clean` and `wh`; the train subset gets all four. Stored in `data/aug/`.
+
+### 3.3 Bird-MAE-Large: `embed_birdmae.py`, `check_birdmae.py`
+* Weights: `DBD-research-group/Bird-MAE-Large` on Hugging Face, `model.safetensors` (1,211,391,512 bytes, ungated). Not committed; put it in `models/birdmae/`. Only the weights are used; the ViT-L/16 is re-implemented in `embed_birdmae.py` (no code from the model authors is run).
+* Preprocessing: waveform at 32 kHz (same 8 kHz-then-32 kHz resampling, 5 s tiled windows) -> subtract DC -> Kaldi fbank (128 mel bins, Hanning window, 10 ms shift, `htk_compat=True`, `use_energy=False`) -> 498 frames padded to 512 with the clip minimum -> `(x - (-7.2)) / (2 * 4.43)`.
+* Network: ViT-L/16 (24 blocks, dim 1024, 16 heads, pre-LN, sin-cos positional embedding stored in the weights, 302.8M parameters, strict state-dict load checked).
+* Embedding: `fc_norm(mean over the 256 patch tokens)`, 1024-d, mean over windows, stored in fp16 in 1000-clip shards `data/birdmae/{train,train_rest,test,val}/NNNN.npz`. Checks: fp16 autocast vs fp32 cosine 0.9999999; 1-NN species accuracy 0.622 on 360 clips.
+* Sizes: train subset 31,308 clips, `train_rest` the other 182,338 training clips, test 27,217, validation 30,516. About 40 to 76 clips/s on an RTX 2070 SUPER.
+
+### 3.4 Concatenation and harmonic features
+* **concat**: Perch `pool_max` (1536-d) + Bird-MAE (1024-d) = 2560-d, standardised with training mean/std (`--std global`).
+* **harmonic (102-d)**, `embed_harm.py`, `data/harm/`: 16 kHz, 1 s window, STFT 512/hop 128, mean log spectrum over the loudest 50% of frames, liftered cepstrum at quefrencies 13..105 (93 values), YIN f0 (150 to 1200 Hz; median, standard deviation, voiced fraction), six harmonic amplitudes. Did not help (section 9).
+
+---
+
+## 4. Probe models and every training parameter
+
+Code: `probe.py` (model, MMD, CORAL), `r7_train.py` (`train2`, `run`, `save_and_score`), `r9_bird.py` (Bird-MAE and concat probes).
+
+### 4.1 Architecture (`probe.py:Probe`, `--arch mlp`)
+`LayerNorm(dim) -> Linear(dim, width)`, then 2 residual blocks `h = h + Dropout(GELU(Linear(LayerNorm(h))))`, then `LayerNorm(width)`. Heads on the final `h`: species (9), domain (5), genus (3, unused). `dim` = 1536 (Perch), 1024 (Bird-MAE), 2560 (concat).
+
+### 4.2 Loss (per batch, `train2`)
+`loss = CE(species; label_smoothing = --ls) + 0.01 * CE(domain head) + --mmd * MMD + --coral * CORAL`.
+* MMD (`mmd_loss`): average over all pairs of domains present in the batch (each needs at least 4 clips in the batch) of the multi-bandwidth RBF MMD^2 on the last-layer features `h`. Kernel `sum_s exp(-d2 / (median(d2) * s))` for `s` in `--bw` (default 0.5, 1, 2; median of the pooled squared distances, detached).
+* CORAL (`coral_loss`): average over domain pairs of `||C_i - C_j||_F^2 / (4 d^2)`, with `C` the per-domain feature covariance in the batch.
+* Off in all headline runs: focal factor `(1 - exp(-ce))^--focal`, class or cell weights (`--reweight`, cap `--wcap 20`), transductive MMD to test rows (`--tmmd`), augmentation rows (`--aug`, `--aug_d5only`, `--aug_ce_only`), self-training (`--selftrain`), domain-shift synthesis (`--dshift`).
+
+### 4.3 Optimisation (`train2`)
+AdamW, lr 1e-3, weight decay 1e-4, batch 512, linear warm-up over the first 2 epochs then cosine decay to zero, input Gaussian noise 0.05, feature dropout 0.1 (on the input, `F.dropout`), block dropout 0.1, label smoothing 0, `torch.manual_seed(seed)`. A seed ensemble averages the softmax of `--ensemble` models (default 3) with seeds `seed, seed+1, seed+2`. Trained on all training clips for the stated epochs. **No validation-based early stopping or checkpoint selection.**
+
+### 4.4 The three Perch REF members (`r7_train.py`)
+Common flags: `--feat pool_max --mmd 1.0 --ensemble 3 --seed 0 --arch mlp --noise 0.05 --fdrop 0.1 --drop 0.1 --ls 0 --bw 0.5,1,2 --batch 512 --lr 1e-3 --wd 1e-4`.
+
+| Tag | width | epochs | CORAL |
+|---|---|---|---|
+| `ref_coral` | 512 | 30 (default) | 0.5 |
+| `ref_ep60` | 512 | 60 | 0 |
+| `ref_w1024` | 1024 | 30 | 0 |
+
+**REF** = mean of the three members' softmax outputs (each already a 3-seed average) = `outputs_r7/REF_testprobs.npy`, built by `r7_post.py --name REF --tags ref_coral ref_ep60 ref_w1024`. REF unseen BA: A 0.3571, B 0.3538, full 0.3555, seen 0.8247. (`run_r7a.sh` holds the exact lines for `ref_ep60` and `ref_w1024`; `ref_coral` was trained in the earlier round-5 run with the same flags.)
+
+The `v_*` runs (`v_coral`, `v_ep60`, `v_w1024`; same recipes, `--step 9 --also_view wh`, see `run_r9.sh`) also save predictions on the whitened view. **REFwh** = mean over the three members of the whitened-view probabilities. **REFview** = 0.5 * clean REF-style probabilities + 0.5 * REFwh (`r9_views.py`, `r9_gate.py`).
+
+### 4.5 Bird-MAE and concat probes (`r9_bird.py`)
+Common: `--mmd 1.0 --width 512 --noise 0.05 --fdrop 0.1 --drop 0.1 --ls 0 --batch 512 --lr 1e-3 --wd 1e-4 --ensemble 3 --seed 0`. **Subset probes** train on the 31,308-clip subset; **full-set probes** (`--full`) train on all 213,646 training clips.
+
+| Probe | flags | role |
+|---|---|---|
+| `bm_coral_ep100` | `--coral 0.5 --epochs 100` (subset) | member of BMens |
+| `bm_mmd_ep100` | `--coral 0 --epochs 100` (subset) | member of BMens |
+| `bm_coral_w1024_ep100` | `--coral 0.5 --width 1024 --epochs 100` (subset) | member of BMens |
+| `bmF_coral_ep60`, `bmF_coral_w1024`, `bmF_mmd` | `--full`; CORAL 0.5, 60 ep; CORAL 0.5, width 1024, 30 ep; CORAL 0, 30 ep | BMFens (mean of the three; membership as recorded in NOTES round 9c) |
+| `catF_coral`, `catF_coral_w1024` | `--full --concat --std global --coral 0.5 --epochs 30` (second adds `--width 1024`) | CATFens (mean of the two) |
+| `cat_coral_ep100` | `--concat`, subset | earlier concat voter |
+| `hm_ce_ep60` | `--harm`, 60 epochs | harmonic voter (not in the final gate) |
+
+**BMens** = mean of the three subset probes' test softmax. Probability files live in `outputs_r7/` (`*_seedprobs.npy`, `*_testprobs.npy`; not in the repository). Exact lines: `run_r9.sh`, `run_r9f.sh`, `run_r10b.sh`, `run_r10b2.sh`.
+
+---
+
+## 5. Post-hoc steps (label-free)
+
+### 5.1 Gate (`r9_gate.py`, the winner's public rule re-implemented)
+Base = REF softmax. Voters = a list of probability arrays. For each test clip: **fire** if all voters have the same argmax and the minimum of their max-probabilities exceeds `tau` (0.0 in the headline, so agreement only). On fire the output is the mean of the voters' softmax vectors; otherwise the base output is kept. Headline gate `gate[BM,CAT,WH]`: base REF, voters BMens (subset Bird-MAE), CATFens (full-set concat), REFwh (whitened Perch). Each clip is handled independently (no test-set statistic).
+
+### 5.2 Domain classifier: `domain_clf.py`
+Committed in round 12. Rebuilt from scratch with fixed seeds, it reproduced the stored files exactly (max absolute difference 0 for mlp, C0.05, C0.5; 3e-8 for knn; identical argmax).
+* Input: Perch `pool_max` embedding, standardised with the mean/std of the fit subset.
+* Fit data: **training clips only**: all 1,308 non-D5 clips plus 30,000 D5 clips drawn with `np.random.default_rng(0).choice(..., replace=False)`. Labels: the domain id in the file name. Test labels and test domain ids are not read.
+* Models: `MLPClassifier(hidden=(256,), alpha=1e-2, max_iter=60, random_state=0)` (**used in the headline**); `LogisticRegression(C=0.5 or 0.05, max_iter=300, class_weight="balanced")`; `KNeighborsClassifier(10, weights="distance")`.
+* Output `q(d|x)` for every test clip (N x 5): `outputs_r7/domq_test_{mlp,C0.5,C0.05,knn}.npy`. It finds D1 test clips with recall about 0.75, so `q` is a soft, noisy estimate. Each clip is classified on its own (not transductive).
+
+### 5.3 Training species-by-domain prior
+`C[d,s]` = training count of species `s` in domain `d`, plus 1. `pi(s|d) = C[d,s] / sum_s C[d,s]`; `pi(s) = sum_d C[d,s] / sum C`.
+
+### 5.4 Round 10: domain-prior correction (global target)
+`logit_s = log p_s - tau * sum_d q(d|x) * [log pi(s|d) - log pi(s)]`, then softmax. Parameter `tau`. Round 10's test-picked value was 0.3 on REFview (exploratory). The test-free value from held-out training cells is 0.15.
+
+### 5.5 Round 11: uniform-target correction
+`logit_s = log p_s + tau * sum_d q(d|x) * clip(log(1/9) - log pi(s|d), -cap, +cap)`, then softmax. Parameters `tau` and `cap` (the cap limits the boost for species absent from a domain in training). Round 11's test-picked values were cap 2, tau 0.75 to 1.0. The test-free value from held-out training domains is **cap 3, tau 0.15** (headline). Caveat in section 8, finding 4.
+
+Other post-hoc methods tried (label shift, BCTS, EM, LAME, capped-EM prior matching, optimal transport, a per-class bias fitted on labelled clips, domain translation) are in `NOTES.md` and gave no reliable gain.
+
+---
+
+## 6. Evaluation set and recording grouping (audit steps 3 and 4)
+
+* **Official evaluation labels are not available.** Zenodo record 20478577 ("BioDCASE 2026 Challenge: Cross-Domain Mosquito Species Classification", v2, open access, CC-BY-4.0) lists two files: `Development_data.zip` (3.8 GB) and `Evaluation_data.zip` (471.2 MB, md5 03366159e5fdad8c4b94648429b99793). Evaluation file names are randomised (no species, domain or seen/unseen id). The page lists no label file and says submissions go through the task's submission system. Nothing was downloaded. The frozen setting cannot be scored against official evaluation labels here; the evaluation audio could only be predicted and submitted to the organisers.
+* **Recording grouping is not possible exactly.** Names carry species, domain and a clip index only. Neighbouring indices are much more alike than distant ones (mean cosine of z-scored max-pool embeddings for the same species and domain: index gap 1 to 2: 0.45; 3 to 9: 0.38; 10 to 29: 0.34; 30 to 99: 0.31; 100 to 999: 0.29; 1000 or more: 0.19), so clips of one recording probably have neighbouring indices. As a proxy, `r13_grouped.py` defines **blocks = (species, domain, clip index // K)** with K = 100 (2,686 blocks) or K = 300 (922 blocks), assigns whole blocks to A or B, and bootstraps over blocks. A recording can still straddle two blocks, so the proxy reduces the leak but does not remove it.
+
+---
+
+## 7. Results
+
+### 7.1 Per-round log
+Unseen BA on the test set. "Pick" rows were chosen with test labels from half A (or B) and are exploratory. Species recalls are in the unseen cell of each species. "Cand." = number of candidates searched.
+
+| Round | Setting | A | B | B 95% CI (clip) | Seen BA | gambiae | arabiensis | Cand. | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| 5/7 | Perch REF (no pick) | 0.3571 | 0.3538 | [0.328, 0.379] | 0.8247 | 0.029 | 0.056 | 1 | aegypti D3 recall 0.83 |
+| 8 | augmented training (EQ, whitening) | 0.21 to 0.31 | | | | | | few | hurt |
+| 9 | REFview (clean 0.5 + whitened 0.5) | 0.3606 | 0.3505 | [0.325, 0.374] | 0.7685 | 0.021 | 0.041 | | no gain |
+| 9 | Bird-MAE subset probe alone | about 0.21 | about 0.21 | | 0.75 | 0.15 to 0.20 | 0.02 | | weaker than Perch |
+| 9 | Bird-MAE full set / concat full | 0.26 to 0.28 / 0.33 | | | 0.83 to 0.84 / 0.90 | about 0 | | | |
+| 9 | REFview + BMens, geometric mean 0.7 (A-pick) | 0.3707 | 0.3572 | [0.336, 0.378] | 0.7999 | 0.024 | 0.039 | 167 | |
+| 9 | gate: REF base, voters BMens + REFwh, tau 0 (A-pick) | 0.3634 | 0.3636 | [0.337, 0.387] | | | | 170 (338 with full-set voters) | |
+| 10 | REFview + prior (MLP domain clf), tau 0.3 (A-pick) | 0.4050 | 0.3949 | [0.372, 0.418] | 0.7485 | 0.062 | 0.108 | 370 | cross-fit 0.3994; swap (tau 0.2) A 0.3818 to 0.4247 |
+| 10 | REF + prior, tau 0.25 | | 0.3791 | | 0.825 | | | | |
+| 11 | REFview + uniform-target cap 2, tau 1.0 (A-pick, any seen) | 0.4572 | 0.4237 | [0.394, 0.453] | 0.6242 | 0.097 | 0.197 | 116 | aegypti 0.63; swap (tau 0.75) A 0.4499 [0.426, 0.475]; cross-fit 0.4368 |
+| 11 | gate + uniform-target cap 2, tau 0.75 (A-pick, seen >= 0.80 only) | 0.4455 | 0.4170 | [0.387, 0.444] | 0.8469 | 0.086 | 0.182 | 116 | aegypti 0.698; swap (tau 1.0) A 0.4357 [0.406, 0.464]; cross-fit 0.4263 |
+| 12 | gate + global tau 0.15 (test-free, from held-out cells) | 0.3854 | 0.3834 | [0.358, 0.407] | 0.8412 | 0.039 | 0.091 | 46 settings on training only | full 0.3845 |
+| 12 | **gate + uniform cap 3, tau 0.15 (test-free, from held-out domains)** | | | | 0.8447 | 0.039 | 0.088 | 46 settings on training only | full 0.3770, block CI [0.333, 0.419] |
+
+### 7.2 Round 12 (leakage-audit round): settings chosen without the test set
+* **Held-out training domains** (`r12_lodo_domain.py`). Each of D1, D2, D3, D4 is removed from the training data in turn. A REF CORAL member (2 seeds, width 512, MMD 1.0, CORAL 0.5, 30 epochs) is retrained, the MLP domain classifier and the species-per-domain counts are refit without that domain, and the correction is scored on the held-out domain's clips (mean per-species recall over the species present). Grid: global-target tau in {0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0}; uniform-target cap in {2, 3, 5, 8} x the same taus (46 settings including none). Results, mean over the four domains: no correction 0.3682 (D1 0.345, D2 0.418, D3 0.480, D4 0.230); best global-target (tau 0.1) 0.3682, no gain; **best uniform-target, cap 3, tau 0.15: 0.3872** (D1 0.339, D2 0.408, D3 0.471, D4 0.332). The gain comes entirely from D4 (+0.10). D1, D2 and D3 lose 0.006 to 0.010. In this check the domain classifier never saw the held-out domain and assigns its clips to other domains, so the test is harsher than the real situation, and D1 is the held-out domain that most resembles the gambiae and arabiensis problem; the rule does not help there.
+* **Held-out species-by-domain cells** (`r12_lodo.py`, `r12_lodo2.py`; six folds F1 to F6). Each fold removes 2 to 4 (species, domain) cells with at least 50 training clips outside D5, retrains the same member, refits the domain classifier and counts, and scores the held-out clips. Mean over six folds: no correction 0.2827; best global-target tau 0.15 = 0.2833; best uniform (cap 2, tau 0.1) 0.2816. The D5-heavy folds (F4 to F6) alone prefer tau 1.0, which is far worse on the test set (B 0.22 to 0.25), so that rule was rejected after the fact.
+* Frozen settings scored once on the test set: section 1. Script `r13_grouped.py`, which also produces the K=100 and K=300 block-bootstrap CIs.
+* Result files: `results_r12_lodo.json`, `results_r12_lodo2.json`, `results_r12_lodo_domain.json`, `results_r12_lodo_domain_summary.json`, `results_r12_test.json`, `results_r12_splits.json`, `results_r13_grouped_K100.json`, `results_r13_grouped_K300.json`.
+
+### 7.3 Round 10 versus round 11 over 20 random A/B splits (`r12_splits.py`, `r13_grouped.py`)
+Round 10 family: 130 candidates. Round 11 family: 242 candidates (173 with seen BA >= 0.80). Cross-fit = mean of (pick on A, score B) and (pick on B, score A). Mean (SD) over 20 splits:
+
+| Rule | clip-level splits | block-grouped K=100 | block-grouped K=300 (unreliable, see note) |
+|---|---|---|---|
+| Perch REF (no pick) | 0.3555 (0.000) | 0.3495 (0.016) | 0.2695 (0.010) |
+| round 10 rule | 0.3939 (0.005) | 0.3870 (0.016) | 0.2751 (0.034) |
+| round 11 rule | 0.4330 (0.005) | 0.4152 (0.029) | 0.3483 (0.020) |
+| round 11 rule, seen >= 0.80 only | 0.4258 (0.003) | 0.4242 (0.019) | 0.3494 (0.033) |
+
+Round 11 beats round 10 in 20 of 20 clip-level splits, and round 10 beats REF in 20 of 20. Grouping by blocks lowers the cross-fit by about 0.01 and widens the spread. K=300 is unreliable: with only 922 blocks some species' unseen cells sit in one block, so one half has no clips of them and the BAs of the halves are not comparable (REF itself drops to 0.27). Use K=100.
+
+---
+
+## 8. Leakage audit
+
+Findings and status:
+
+1. **Half B is not held out.** It was used in later rounds' choices and in the swap. Status: open for the old results. The headline uses no half.
+2. **Clip-level A/B halves and bootstraps share recordings** (no recording id), so the clip-level CIs are too narrow. Status: partly fixed. Block grouping (section 6) gives a lower cross-fit (about 0.01 lower for round 11) and a wider CI (about 0.085 wide instead of about 0.05). Exact recording ids are not available.
+3. **The round 10 and 11 corrections were designed after looking at test-label diagnostics** (per-species confusion in the unseen cells). Status: open. The rule family is test-informed even though the headline strength is not.
+4. **The uniform-target rule favours species absent from a domain in training; in this benchmark those are exactly the species whose unseen cell is in that domain.** It may therefore not carry over to a genuinely new site. It also boosts dirus, minimus and stephensi in D5-like clips. Status: open. The held-out-domain check shows no gain in D1, D2 and D3 and a gain in D4.
+5. **Rounds 4 to 6 tuned the base on full-test BA** (pool_max, CORAL, width and epoch set of REF). Status: open. The REF recipe is test-informed (the validation split gave no usable signal).
+6. **The script that builds the domain classifiers was not in the repository.** Status: fixed. `domain_clf.py` rebuilds all four from scratch with fixed seeds and reproduces the stored files.
+7. **The "seen BA >= 0.80" filter is itself a test-based selection.** Status: open for the round 11 numbers; not used in the headline.
+8. No model was trained on test or validation clips. The domain classifier and counts use training data only. The official splits were used. No test-set statistic enters the headline (test features are used only clip by clip).
+
+**All of 0.355, 0.395, 0.417 and 0.437 are exploratory tuning-set scores** (0.355: REF with a test-informed recipe; 0.395: round 10 A-pick scored on B; 0.417: round 11 A-pick scored on B with the seen filter; 0.437: round 11 cross-fit, any seen). They are not generalisation estimates. The headline is **0.3770 unseen BA** (gate + uniform-target cap 3, tau 0.15, frozen from held-out training domains), block-bootstrap CI [0.333, 0.419], a small gain over the same gate without correction (0.3612) that is not statistically distinguishable.
+
+---
+
+## 9. What did not work, briefly
+
+* Augmenting the training audio (random EQ, whitening, D5-only variants): 0.21 to 0.33 against 0.351 for REF.
+* Class or cell reweighting and focal loss: lower unseen BA.
+* Test-time adaptation (label-shift EM, LAME, BCTS, logit adjustment): no gain or a loss. Capped EM in a D1-like group: B 0.4012, no real gain over round 10. Optimal transport: B at most 0.379.
+* Domain translation (shifting D5 features towards D1): about 0.30.
+* A specialist Anopheles classifier, harmonic features (D1 gambiae f0 median 162 Hz, close to the 150 Hz floor), a genus head: no gain. Only 14 to 25% of unseen gambiae and arabiensis clips are predicted as any Anopheles.
+* Bird-MAE alone is weaker than Perch (0.21 subset, 0.26 to 0.28 full set). It helps only as a voter in the gate.
+* A per-class bias fitted on labelled test clips gave 0.43 to 0.46, but it uses test labels and cannot be deployed.
+* Why gambiae and arabiensis stay near 0.05: all their unseen clips are in D1, training D1 has 634 clips and none of gambiae, arabiensis or quinquefasciatus, so the probe has only seen them in D5 and predicts aegypti for 67% and 45% of them.
+
+---
+
+## 10. Commands in order
+
+Environment: `.venv` with torch 2.8.0+cu128, `torchaudio==2.8.0` (installed with `--no-deps`), `safetensors`, onnxruntime-gpu, soundfile, soxr, scipy, scikit-learn, numpy. Hardware used: RTX 2070 SUPER, 8 GB. The dataset must be in `CD-MSC/`. The commands for steps 1 to 7 are reconstructed from the `run_*.sh` scripts and each script's argparse defaults; the `run_*.sh` files remain the record of what was actually run.
+
+```
+# 1. Perch embeddings and the max-pool variant
+python embed_perch.py                       # -> data/perch_embeddings/
+python embed_variants.py                    # -> data/perch_variants/*_pool_max.npy
+# 2. Whitened and EQ views (31,308-clip train subset, test, validation)
+python embed_aug.py                         # -> data/aug/
+# 3. Bird-MAE (download model.safetensors into models/birdmae/ first)
+python embed_birdmae.py                     # train subset, test, val -> data/birdmae/
+python embed_birdmae.py --splits train_rest
+python embed_harm.py                        # optional: harmonic 102-d
+# 4. Perch REF members and ensemble
+R="python r7_train.py --feat pool_max --mmd 1.0 --ensemble 3 --seed 0 --width 512"
+$R --tag ref_coral --coral 0.5 --step REF
+$R --tag ref_ep60 --epochs 60 --step REF
+$R --tag ref_w1024 --width 1024 --step REF
+python r7_post.py --name REF --tags ref_coral ref_ep60 ref_w1024 --step 1       # -> outputs_r7/REF_testprobs.npy
+# 5. Whitened-view members for REFview and REFwh
+B="python r7_train.py --feat pool_max --mmd 1.0 --ensemble 3 --seed 0 --step 9"
+$B --width 512 --coral 0.5 --also_view wh --tag v_coral
+$B --width 512 --epochs 60 --also_view wh --tag v_ep60
+$B --width 1024 --also_view wh --tag v_w1024
+python r9_views.py                          # -> REFview_testprobs.npy
+# 6. Bird-MAE and concat probes, then the gate
+P="python r9_bird.py --ensemble 3 --seed 0"
+$P --tag bm_coral_ep100 --coral 0.5 --epochs 100
+$P --tag bm_mmd_ep100 --coral 0 --epochs 100
+$P --tag bm_coral_w1024_ep100 --coral 0.5 --width 1024 --epochs 100
+$P --full --tag bmF_coral_ep60 --coral 0.5 --epochs 60
+$P --full --tag bmF_coral_w1024 --coral 0.5 --width 1024 --epochs 30
+$P --full --tag bmF_mmd --coral 0 --epochs 30
+$P --full --concat --std global --tag catF_coral --coral 0.5 --epochs 30
+$P --full --concat --std global --tag catF_coral_w1024 --coral 0.5 --width 1024 --epochs 30
+python r9_gate.py                           # also writes REFwh_testprobs.npy
+# 7. Domain classifiers (training clips only) -> outputs_r7/domq_test_*.npy
+python domain_clf.py --out-suffix _rebuilt  # compares with the stored files
+# 8. Held-out training domains (headline setting) and held-out cells
+python r12_lodo_domain.py                   # -> results_r12_lodo_domain.json
+python r12_lodo2.py                         # -> results_r12_lodo2.json
+# 9. Frozen settings scored once on the test set, with block-bootstrap CIs
+python r13_grouped.py '{"none":"none","domain-LODO":"unif|3.0|0.15","cell-folds":"glob|0.15"}'
+python r12_splits.py                        # 20 clip-level splits, round 10 vs 11 families
+python r12_test.py                          # cell-fold setting on A, B, full with clip-level CI
+```
+
+Ensemble files (`BMens`, `BMFens`, `CATFens`, `REF`, `REFview`, `REFwh`) are those read by `r9_combine.py:load_probs`. If one is missing, build it as the mean of the members' `*_seedprobs.npy` (mean over seeds first, then over members).

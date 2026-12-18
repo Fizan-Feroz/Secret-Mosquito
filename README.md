@@ -2,6 +2,8 @@
 
 Mosquito species classification from wingbeat/flight-tone audio, targeting **unseen recording sites**. Dataset: BioDCASE 2026 CD-MSC development set.
 
+**Full method, every parameter, commands, per-round results and the leakage audit: [docs/METHOD.md](docs/METHOD.md).** Headline with no test-based choice of the setting: unseen BA 0.3770 (gate + frozen uniform-target correction, block-bootstrap CI [0.333, 0.419]) against 0.3612 for the same gate without correction.
+
 **Goal:** raise balanced accuracy on unseen domains (BA_unseen). Baseline is 0.16 on our seed 42 run.
 
 ## Results so far (dev test set)

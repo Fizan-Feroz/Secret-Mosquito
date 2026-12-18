@@ -660,3 +660,11 @@ Conclusion: a test-free setting (rule (i), global-target, tau 0.15) gives a mode
 Not done: item 3 (Bird-MAE weight for the Anopheles classes inside D1-like clips) for lack of time.
 
 Files: `r12_lodo.py`, `r12_lodo2.py`, `r12_splits.py`, `r12_test.py`, `results_r12_lodo.json`, `results_r12_lodo2.json`, `results_r12_splits.json`, `results_r12_test.json`.
+
+## Round 12b: leakage-audit fixes (see docs/METHOD.md, sections 1, 6, 7.2, 8)
+- Domain classifiers: `domain_clf.py` committed; rebuilt from scratch, reproduces the stored `domq_test_*` files (max abs difference 0 to 3e-8, identical argmax).
+- Held-out training domains (D1 to D4, `r12_lodo_domain.py`): best test-free setting is the uniform-target rule, cap 3, tau 0.15 (mean held-out BA 0.3872 vs 0.3682 uncorrected); the global-target prior gives no gain. Gain comes from D4 only; D1 to D3 lose 0.006 to 0.010.
+- Frozen setting scored once on the test set: gate base 0.3770 unseen BA (no correction 0.3612), block-bootstrap CI [0.333, 0.419]; seen 0.8447; gambiae 0.039, arabiensis 0.088, aegypti 0.844. Held-out-cell setting (global tau 0.15): 0.3845.
+- Evaluation labels: Zenodo 20478577 has no evaluation labels (file names randomised); not downloaded.
+- Recording grouping: not possible exactly; block proxy (species, domain, clip index // 100) lowers the round 11 cross-fit from 0.433 to 0.415 and widens the CI.
+- 0.355, 0.395, 0.417, 0.437 are exploratory tuning-set scores.
