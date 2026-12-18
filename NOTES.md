@@ -614,3 +614,49 @@ Recommended next steps:
 - Check the correction on training sites: leave out D2, D3 or D4, retrain the domain classifier, apply the rule, and confirm it helps without retuning.
 - Fix one tau and one cap now, then score once on the BioDCASE evaluation set (Zenodo record 20478577).
 - Report 0.355, 0.395 and 0.437 as exploratory tuning-set scores, with caveats 1 to 4.
+
+## Round 12 (making the round 11 gain firm; label-free)
+
+### Item 2: split luck (`r12_splits.py`)
+20 random A/B splits stratified by species x seen/unseen; per split the cross-fit is the mean of (pick on A, score B) and (pick on B, score A). Round 10 family = 130 candidates (10 bases, none or prior correction with two domain classifiers and six taus); round 11 family = round 10 plus 112 uniform-target corrections = 242 candidates; 173 of them have seen BA >= 0.80.
+
+| Rule | Cross-fit mean | SD over splits | Min | Max |
+|---|---|---|---|---|
+| Perch REF (no pick) | 0.3555 | 0 | 0.3554 | 0.3556 |
+| round 10 rule | 0.3939 | 0.0049 | 0.3829 | 0.4000 |
+| round 11 rule | 0.4330 | 0.0054 | 0.4237 | 0.4405 |
+| round 11 rule, seen >= 0.80 | 0.4258 | 0.0031 | 0.4210 | 0.4312 |
+
+Round 11 minus round 10: mean +0.039 (SD 0.007), better in 20 of 20 splits; round 10 minus REF: +0.039, 20 of 20. The A/B split is not the source of the gain. This does not remove the best-of-N effect within a family, and the halves share recordings.
+
+### Item 1: choose the setting without the test set (`r12_lodo.py`, `r12_lodo2.py`, `r12_test.py`)
+The prescribed leave-one-domain-out would hide a domain from the domain classifier, which is not the test situation (D1 is known; certain species are missing from it). Instead species x domain cells are held out of training: each fold removes 3 to 4 such cells (at least 50 clips, outside D5), retrains the REF CORAL member (2 seeds), refits the MLP domain classifier and the species-per-domain counts on what remains, and scores the correction on the held-out cells (mean per-species recall). Folds F1 to F3 hold out mostly minor species (dirus, minimus, stephensi, which have no D5 data); F4 to F6 hold out D1 and D2 cells of D5-heavy species (aegypti, albopictus, pipiens), the closest analogue of gambiae, arabiensis and quinquefasciatus in D1.
+
+| Fold | Held-out cells (species, domain) | Uncorrected BA | Best global-target (tau) | Best uniform-target |
+|---|---|---|---|---|
+| F1 | stephensi D1, minimus D3, pipiens D2, aegypti D1 | 0.366 | 0.372 (0.15) | 0.373 |
+| F2 | minimus D1, stephensi D3, pipiens D1 | 0.583 | 0.542 (0.1) | 0.578 |
+| F3 | stephensi D2, dirus D1, albopictus D1 | 0.273 | 0.262 (0.1) | 0.271 |
+| F4 | aegypti D1, pipiens D1 | 0.346 | 0.377 (0.2) | 0.346 |
+| F5 | albopictus D1, pipiens D2, aegypti D4 | 0.043 | 0.386 (1.0) | 0.159 |
+| F6 | aegypti D1, albopictus D1, pipiens D1, pipiens D2 | 0.085 | 0.186 (2.0) | 0.161 |
+
+Mean over all six folds: uncorrected 0.2827; best setting glob tau 0.15 = 0.2833 (no real gain), best uniform setting (cap 2, tau 0.1) 0.2816. The uniform-target correction never beats the global-target one on held-out cells, and large taus hurt the minor-species folds (F2 drops from 0.583 to 0.54). Where a D5-heavy species is missing from a known domain (F5, F6) the model fails the same way as on the test set (BA 0.04 to 0.09) and the global-target correction helps strongly (to 0.19 to 0.39), but with a large tau.
+
+Two selection rules applied to the test set with no test-based pick (the choice of rule (ii) was made after seeing the folds, so it is not pre-declared):
+
+| Base | Setting | A | B | Full | Seen | gambiae | arabiensis | aegypti (D3) | CI on B |
+|---|---|---|---|---|---|---|---|---|---|
+| REF | none | 0.3571 | 0.3538 | 0.3555 | 0.8247 | 0.029 | 0.056 | 0.83 | [0.328, 0.379] |
+| REF | (i) all folds: global tau 0.15 | 0.3834 | 0.3732 | 0.3783 | 0.8246 | 0.040 | 0.097 | 0.87 | [0.346, 0.399] |
+| REF | (ii) D5-heavy folds: global tau 1.0 | 0.2605 | 0.2492 | 0.2549 | 0.8199 | 0.225 | 0.119 | 0.60 | [0.226, 0.272] |
+| gate[Bird-MAE, concat, whitened] | none | 0.3602 | 0.3621 | 0.3612 | 0.8412 | 0.029 | 0.054 | 0.83 | [0.336, 0.386] |
+| gate[Bird-MAE, concat, whitened] | (i) global tau 0.15 | 0.3854 | 0.3834 | 0.3845 | 0.8412 | 0.039 | 0.091 | 0.87 | [0.358, 0.407] |
+| gate[Bird-MAE, concat, whitened] | (ii) global tau 1.0 | 0.2334 | 0.2226 | 0.2280 | 0.3541 | 0.215 | 0.105 | 0.60 | [0.202, 0.243] |
+| REFview | (i) global tau 0.15 | 0.3974 | 0.3777 | 0.3876 | 0.7663 | 0.035 | 0.077 | 0.89 | [0.355, 0.399] |
+
+Conclusion: a test-free setting (rule (i), global-target, tau 0.15) gives a modest but consistent gain: B 0.3834 on the gate base against 0.3621 without it (+0.021, seen BA unchanged at 0.841, aegypti recall up from 0.83 to 0.87, both Anopheles recalls up to 0.04 and 0.09), and +0.019 on plain REF. Both A and B move the same way, but the intervals still overlap the uncorrected ones. The larger gains reported in rounds 10 and 11 (0.395 to 0.424 on B) use strengths picked on the test set (tau 0.3 and tau 0.75 to 1.0 with the uniform target) and are not supported by this training-only check: the D5-heavy-fold rule (tau 1.0) is far worse on the test set (B 0.22 to 0.25) because the test set contains seen clips and other species the held-out cells do not represent. So 0.3834 is the number with no test-based pick; 0.395 to 0.424 are best-of-N test picks and should be read as optimistic.
+
+Not done: item 3 (Bird-MAE weight for the Anopheles classes inside D1-like clips) for lack of time.
+
+Files: `r12_lodo.py`, `r12_lodo2.py`, `r12_splits.py`, `r12_test.py`, `results_r12_lodo.json`, `results_r12_lodo2.json`, `results_r12_splits.json`, `results_r12_test.json`.
