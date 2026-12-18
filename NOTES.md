@@ -483,3 +483,24 @@ Extraction of the remaining 182,339 training clips finished (`embed_birdmae.py -
 Summary of the best A-picked B so far (all exploratory, best-of-N, intervals about +-0.025): Perch REF alone 0.3538; Perch + Bird-MAE average/geometric rules 0.3572; the winner's unanimous gate with Bird-MAE + Perch-whitened voters 0.3636. The gate figure is the only one above 0.362 and its interval contains REF alone. Anopheles gambiae and arabiensis recall stay at 0.03 and 0.05, which is where the remaining headroom is.
 
 Files: `run_r9f.sh`, `results_r9_full.json`; `r9_bird.py` gained `--full`.
+
+## Round 10 (gambiae / arabiensis; in progress)
+
+Diagnosis (`r10_diag.py`, unseen clips = domain D1 for both species; training D1 has only 634 clips from 6 other species, none of gambiae, arabiensis or quinquefasciatus):
+- Current gate pick, true gambiae: 67% predicted *Ae. aegypti*, 8% stephensi, 6% minimus; true arabiensis: 45% aegypti, 17% quinquefasciatus, 14% pipiens. The two are barely confused with each other; they are absorbed by D1-training species.
+- Recall on unseen D1: Perch REF 0.029/0.056 (gambiae/arabiensis), subset Bird-MAE 0.176/0.018, full-set Bird-MAE 0.000/0.002, concat 0.017/0.019. Any of the five models right: 0.21 / 0.08. Full-set Bird-MAE and concat add essentially nothing over REF for these two.
+- Most predictions of gambiae (3,561) are true gambiae clips from D5 (seen); only 39 are unseen.
+
+Fixes (`r10_prior.py`; domain classifiers use training clips only, the test domain id is used only to report their accuracy):
+- Domain-conditional prior correction: logit_s -= tau * sum_d q(d|x) [log pi(s|d) - log pi(s)] with pi the training species frequencies per domain and q a domain classifier. Domain classifiers: LR C 0.05 / 0.5, kNN10, MLP256 (D1 recall 0.64 / 0.65 / 0.66 / 0.75).
+- Per-class bias: nine log-biases fit by coordinate search on the labelled unseen clips of one half, reported on the other half. This uses labelled target-domain clips, so it is a calibration upper bound and not an unseen-site result.
+
+| Family | Pick on | Picked candidate | A | B | Full | Seen | gambiae | arabiensis | 95% CI on reported half |
+|---|---|---|---|---|---|---|---|---|---|
+| reference | - | Perch REF | 0.3571 | 0.3538 | 0.3555 | 0.8247 | 0.029 | 0.056 | - |
+| label-free | A (270 cand.) | REFview + prior (MLP domain clf), tau 0.3 | 0.4050 | **0.3949** | 0.4000 | 0.7485 | 0.062 | 0.108 | B [0.3715, 0.4182] |
+| label-free | B | REFview + prior (MLP), tau 0.2 | 0.4038 | 0.3990 | 0.4014 | 0.7643 | 0.040 | 0.088 | A [0.3818, 0.4247] |
+| bias fit on labelled half | A (286 cand.) | REF + prior (MLP) 0.5 + biases fit on A | 0.4574 | 0.4312 | 0.4443 | 0.8101 | 0.111 | 0.295 | B [0.3996, 0.4605] |
+| bias fit on labelled half | B | REF + prior (MLP) 0.5 + biases fit on B | 0.4497 | 0.4600 | 0.4548 | 0.8171 | 0.115 | 0.114 | A [0.4202, 0.4752] |
+
+Cross-fit (pick on A report B, pick on B report A, mean): label-free **0.3994**, bias-fit 0.4404. Candidates searched: 270 label-free, 286 including the bias fits.
