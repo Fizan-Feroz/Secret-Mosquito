@@ -72,6 +72,9 @@ def train2(x, species, domain, args, seed, device, weight=None, xu=None, aug_mas
     XU = None if xu is None else torch.as_tensor(xu, dtype=torch.float32, device=device)
     AM = None if aug_mask is None else torch.as_tensor(aug_mask, device=device)  # augmented rows: cross-entropy only
     gen = torch.Generator(device=device).manual_seed(seed)
+    LP = None
+    if getattr(args, "la", 0) > 0:
+        LP = torch.as_tensor(args.la_logpi, dtype=torch.float32, device=device)  # [5, 9] log pi(s|d) from the training counts
     model.train()
     for _ in range(args.epochs):
         perm = torch.randperm(n, device=device, generator=gen)
@@ -83,6 +86,8 @@ def train2(x, species, domain, args, seed, device, weight=None, xu=None, aug_mas
             if args.fdrop > 0:
                 xb = F.dropout(xb, p=args.fdrop, training=True)
             s_logits, d_logits, h = model(xb)
+            if LP is not None:  # round 13: domain-conditional logit adjustment, training only (dropped at test)
+                s_logits = s_logits + args.la * LP[D[idx].clamp(max=4)]
             ce = F.cross_entropy(s_logits, S[idx], label_smoothing=args.ls, reduction="none")
             if getattr(args, "focal", 0) > 0:
                 ce = ce * (1 - torch.exp(-ce.detach())) ** args.focal

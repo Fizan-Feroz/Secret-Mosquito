@@ -262,3 +262,23 @@ python r12_test.py                          # cell-fold setting on A, B, full wi
 ```
 
 Ensemble files (`BMens`, `BMFens`, `CATFens`, `REF`, `REFview`, `REFwh`) are those read by `r9_combine.py:load_probs`. If one is missing, build it as the mean of the members' `*_seedprobs.npy` (mean over seeds first, then over members).
+
+---
+
+## 11. Round 13: training-time domain-conditional logit adjustment (negative result; nothing frozen or scored on the test set)
+
+Idea: attack the domain-to-species shortcut during training. Add `la * log pi(s|d)` (training species mix of the clip's domain, add-one smoothed, from the counts of the training clips that remain) to the species logits during training only, and drop it at test (`r7_train.py:train2`, argument `args.la`/`args.la_logpi`; script `r13_la_lodo.py <la>`).
+
+Check on held-out training domains (same protocol and recipe as section 7.2: one REF CORAL member, 2 seeds, width 512, MMD 1.0, CORAL 0.5, 30 epochs, retrained without the held-out domain; mean per-species recall on the held-out domain). Selection used training data only.
+
+| Variant | D1 | D2 | D3 | D4 | Mean | Mean with round-12 uniform correction (cap 3, tau 0.15) |
+|---|---|---|---|---|---|---|
+| no adjustment (la 0) | 0.345 | 0.418 | 0.480 | 0.230 | 0.3682 | 0.3872 |
+| la 0.5 | 0.339 | 0.389 | 0.455 | 0.224 | 0.3518 | 0.3377 |
+| la 1.0 | 0.327 | 0.372 | 0.438 | 0.245 | 0.3454 | 0.3234 |
+
+Both strengths are worse than no adjustment on three of four held-out domains and on the mean, and they make the round-12 correction harmful (the training-time adjustment already removes part of the prior, so the post-hoc step over-corrects). The best correction for either variant (0.3573 at la 0.5) stays below the unadjusted baseline. **Decision: not adopted; no test-set score was computed for this variant** (the frozen test score remains the section 1 headline). `r13_la_test.py` (the single-score script for a frozen la) was written but not run.
+
+Not done in round 13: per-domain feature standardisation (item 2). It needs a domain id for every test clip, which in this setting means using the domain classifier's soft output (about 0.75 recall for D1), so it was not attempted in the time available.
+
+Files: `r13_la_lodo.py`, `r13_la_test.py`, `results_r13_la_0.5.json`, `results_r13_la_1.0.json`, `results_r13_la_summary.json`, logs `r13_la05.log`, `r13_la10.log`. (The logs end in a harmless `KeyError: 'F1'` from a summary line that assumed fold names F1..; per-domain results were saved before it.)

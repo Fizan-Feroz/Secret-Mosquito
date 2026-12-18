@@ -65,7 +65,7 @@ if __name__ == "__main__":
             print(f"FROZEN {name:10} {setting:14} {bn:16} unseen {u:.4f} block-CI(K100) [{lo:.4f},{hi:.4f}] (K300) [{lo3:.4f},{hi3:.4f}] seen {s:.4f} gamb {r[4]:.3f} arab {r[5]:.3f} aeg {r[1]:.3f}")
     # (2) families under clip-level vs block-grouped splits
     sys.argv = [sys.argv[0]]
-    import r12_splits as S   # builds the candidate families (130 / 242 candidates) and the clip-level result
+    import r12_splits as S   # builds the candidate families (130 / 242 candidates)
     import statistics as st
     PRED, names11, idx10, ok80 = S.PRED, S.names11, S.idx10, S.ok80
     for K in (100, 300):

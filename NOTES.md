@@ -668,3 +668,6 @@ Files: `r12_lodo.py`, `r12_lodo2.py`, `r12_splits.py`, `r12_test.py`, `results_r
 - Evaluation labels: Zenodo 20478577 has no evaluation labels (file names randomised); not downloaded.
 - Recording grouping: not possible exactly; block proxy (species, domain, clip index // 100) lowers the round 11 cross-fit from 0.433 to 0.415 and widens the CI.
 - 0.355, 0.395, 0.417, 0.437 are exploratory tuning-set scores.
+
+## Round 13: training-time logit adjustment (negative)
+Held-out training domains, mean BA: none 0.3682; la 0.5 0.3518; la 1.0 0.3454; with the round-12 correction on top 0.3377 / 0.3234 (vs 0.3872 without la). Not adopted, no test score computed. Per-domain standardisation not attempted. Details in docs/METHOD.md section 11.
