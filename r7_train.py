@@ -36,6 +36,25 @@ def mmd_to_target(h, domain, hu):
     return torch.stack([mmd_rbf(g, hu) for g in groups]).mean()
 
 
+def make_weights(sp, dom, mode, cap=20.0):
+    """Sample weights (mean 1). class: 1/n(species). cell: pi(s)/pi(s|d), which equalises the species mix of every domain
+    to the global mix (needs training counts only). Capped at `cap`, then renormalised."""
+    if mode == "none":
+        return None
+    n = len(sp)
+    cs = np.bincount(sp, minlength=10)[1:].astype(float)
+    if mode == "class":
+        w = n / (9 * cs[sp - 1])
+    elif mode == "cell":
+        cnt = np.zeros((6, 10))
+        for d, s_ in zip(dom, sp):
+            cnt[d, s_] += 1
+        pid = (cnt[:, 1:] + 1) / (cnt[:, 1:] + 1).sum(1, keepdims=True)
+        w = (cs / cs.sum())[sp - 1] / pid[dom, sp - 1]
+    w = np.minimum(w, cap)
+    return (w / w.mean()).astype(np.float32)
+
+
 def train2(x, species, domain, args, seed, device, weight=None, xu=None, aug_mask=None):
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -65,6 +84,8 @@ def train2(x, species, domain, args, seed, device, weight=None, xu=None, aug_mas
                 xb = F.dropout(xb, p=args.fdrop, training=True)
             s_logits, d_logits, h = model(xb)
             ce = F.cross_entropy(s_logits, S[idx], label_smoothing=args.ls, reduction="none")
+            if getattr(args, "focal", 0) > 0:
+                ce = ce * (1 - torch.exp(-ce.detach())) ** args.focal
             loss = ce.mean() if W is None else (ce * W[idx]).mean()
             m = D[idx] < 5
             if m.any():
@@ -187,7 +208,8 @@ def run(args):
     for k in range(args.ensemble):
         seed = args.seed + k
         xu = xt if (args.tmmd > 0) else None
-        model = train2(xtr, sp, dom, args, seed, device, xu=xu, aug_mask=aug_mask)
+        model = train2(xtr, sp, dom, args, seed, device, xu=xu, aug_mask=aug_mask,
+                       weight=make_weights(sp, dom, args.reweight, args.wcap))
         xt_use = xt
         if args.std == "domain" and args.testcl > 0 and args.testsrc == "dom":
             model.eval()
@@ -223,7 +245,7 @@ def flags(args):
     transductive = (args.std == "domain" and args.testcl > 0) or args.tmmd > 0 or args.selftrain > 0
     return {"feat": args.feat, "width": args.width, "mmd": args.mmd, "coral": args.coral, "epochs": args.epochs,
             "std": args.std, "testcl": args.testcl, "testsrc": args.testsrc, "tmmd": args.tmmd,
-            "selftrain": args.selftrain, "ls": args.ls, "aug": args.aug, "aug_ce_only": args.aug_ce_only, "aug_d5only": args.aug_d5only, "testview": args.testview, "seeds": args.ensemble, "step": args.step,
+            "selftrain": args.selftrain, "ls": args.ls, "aug": args.aug, "aug_ce_only": args.aug_ce_only, "aug_d5only": args.aug_d5only, "reweight": args.reweight, "wcap": args.wcap, "focal": args.focal, "testview": args.testview, "seeds": args.ensemble, "step": args.step,
             "transductive": bool(transductive)}
 
 
@@ -293,6 +315,9 @@ def main():
     p.add_argument("--tmmd", type=float, default=0.0)
     p.add_argument("--selftrain", type=int, default=0)
     p.add_argument("--aug", default="", help="comma list of augmented train views: eq1,eq2,wh")
+    p.add_argument("--reweight", choices=["none", "class", "cell"], default="none")
+    p.add_argument("--wcap", type=float, default=20.0)
+    p.add_argument("--focal", type=float, default=0.0)
     p.add_argument("--aug_d5only", action="store_true", help="augment D5 clips only")
     p.add_argument("--also_view", default="", help="also predict this test/validation view (e.g. wh) and save it")
     p.add_argument("--aug_ce_only", action="store_true", help="augmented rows count in cross-entropy only, not in MMD/CORAL")

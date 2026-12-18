@@ -82,6 +82,8 @@ def main():
     p.add_argument("--wd", type=float, default=1e-4)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--ensemble", type=int, default=3)
+    p.add_argument("--reweight", choices=["none", "class", "cell"], default="none")
+    p.add_argument("--focal", type=float, default=0.0)
     p.add_argument("--full", action="store_true", help="train on the whole training set (needs train_rest shards)")
     p.add_argument("--concat", action="store_true", help="concatenate Perch max-pool and Bird-MAE features")
     p.add_argument("--harm", action="store_true", help="use the 102-d harmonic features instead of Bird-MAE")
@@ -92,6 +94,7 @@ def main():
     # fields train2 / flags expect from r7_train's parser
     a.arch, a.bw, a.tmmd, a.selftrain, a.testcl, a.testsrc = "mlp", "0.5,1,2", 0.0, 0, 0, "emb"
     a.aug, a.aug_ce_only, a.aug_d5only, a.testview, a.feat = "", False, False, "clean", "birdmae"
+    a.wcap = 20.0
     probe.BW = tuple(float(v) for v in a.bw.split(","))
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     xtr, sp, dom, xv, xt = load_all()
@@ -121,7 +124,7 @@ def main():
         xtr, xv, xt = R.z(xtr, st), R.z(xv, st), R.z(xt, st)
     seed_p, seed_v = [], []
     for k in range(a.ensemble):
-        model = R.train2(xtr, sp, dom, a, a.seed + k, device)
+        model = R.train2(xtr, sp, dom, a, a.seed + k, device, weight=R.make_weights(sp, dom, a.reweight))
         seed_p.append(predict_proba(model, xt, device))
         seed_v.append(predict_proba(model, xv, device))
     R.save_and_score(a, a.tag, np.stack(seed_p), np.stack(seed_v))

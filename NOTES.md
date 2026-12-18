@@ -484,7 +484,7 @@ Summary of the best A-picked B so far (all exploratory, best-of-N, intervals abo
 
 Files: `run_r9f.sh`, `results_r9_full.json`; `r9_bird.py` gained `--full`.
 
-## Round 10 (gambiae / arabiensis; in progress)
+## Round 10 (gambiae / arabiensis)
 
 Diagnosis (`r10_diag.py`, unseen clips = domain D1 for both species; training D1 has only 634 clips from 6 other species, none of gambiae, arabiensis or quinquefasciatus):
 - Current gate pick, true gambiae: 67% predicted *Ae. aegypti*, 8% stephensi, 6% minimus; true arabiensis: 45% aegypti, 17% quinquefasciatus, 14% pipiens. The two are barely confused with each other; they are absorbed by D1-training species.
@@ -504,3 +504,45 @@ Fixes (`r10_prior.py`; domain classifiers use training clips only, the test doma
 | bias fit on labelled half | B | REF + prior (MLP) 0.5 + biases fit on B | 0.4497 | 0.4600 | 0.4548 | 0.8171 | 0.115 | 0.114 | A [0.4202, 0.4752] |
 
 Cross-fit (pick on A report B, pick on B report A, mean): label-free **0.3994**, bias-fit 0.4404. Candidates searched: 270 label-free, 286 including the bias fits.
+
+### Round 10 continued: weighted losses, specialist, gate voters, final label-free selection
+
+Class-weighted / domain-cell-weighted / focal training (REF CORAL member, 3 seeds, `--reweight`, `--focal`; reference 0.3526 / 0.3497 on A / B):
+
+| Variant | A | B | Full | Seen | gambiae | arabiensis |
+|---|---|---|---|---|---|---|
+| class weights 1/n | 0.2897 | 0.3039 | 0.2968 | 0.8376 | 0.004 | 0.039 |
+| domain-cell weights pi(s)/pi(s given d) (cap 20 or 100, identical) | 0.2699 | 0.2598 | 0.2649 | 0.8170 | 0.028 | 0.093 |
+| focal gamma 2 | 0.2881 | 0.2718 | 0.2799 | 0.7929 | 0.043 | 0.077 |
+| cell weights + focal 2 | 0.2357 | 0.2353 | 0.2355 | 0.7805 | 0.060 | 0.071 |
+| full-set Bird-MAE, class weights | 0.1868 | 0.1946 | 0.1907 | 0.8529 | 0.000 | 0.011 |
+| full-set Bird-MAE, cell weights | 0.2212 | 0.1999 | 0.2106 | 0.8264 | 0.000 | 0.003 |
+| full-set Bird-MAE, focal 2 | 0.2288 | 0.1852 | 0.2071 | 0.7725 | 0.011 | 0.051 |
+
+All lower than the unweighted probes. They raise the Anopheles recalls a little (up to 0.06 and 0.09) but lose more elsewhere. Averaged with REF they only help after the prior correction (REF + class-weighted member + prior, MLP, tau 0.3: B 0.3912, seen 0.833, gambiae 0.068, arabiensis 0.143).
+
+Specialist (`r10_spec.py`; probe on Perch + full-set Bird-MAE concat, trained only on aegypti, quinquefasciatus, gambiae, arabiensis, pipiens; alone A 0.2294 / B 0.2286, which is capped because it cannot name the other four species): replacing or averaging it with the base where the base picks one of those five lowers B (about 0.367 to 0.369 against 0.395 without it) and cuts both Anopheles recalls to 0.02-0.03. The specialist inherits the same D5-trained shortcut. Not useful.
+
+Gate voters (their rule, now with the full-set Bird-MAE and concat probes), with and without the prior correction (best correction row by A for each base):
+
+| Base / voters | Uncorrected A / B | Seen | With prior: A | B | Seen | gambiae | arabiensis |
+|---|---|---|---|---|---|---|---|
+| gate[Bird-MAE 31k, Perch-whitened] | 0.3634 / 0.3636 | 0.813 | 0.3896 | 0.3849 | 0.809 | 0.065 | 0.104 |
+| gate[Bird-MAE 31k, concat, whitened] | 0.3602 / 0.3621 | 0.841 | 0.3936 | 0.3899 | 0.841 | 0.061 | 0.109 |
+| gate[Bird-MAE full, whitened] | 0.3569 / 0.3574 | 0.836 | 0.3894 | 0.3677 | 0.835 | 0.044 | 0.087 |
+| gate[concat full, whitened] | 0.3525 / 0.3529 | 0.850 | 0.3978 | 0.3830 | 0.847 | 0.059 | 0.109 |
+| gate[Bird-MAE full, concat full, whitened] | 0.3525 / 0.3533 | 0.843 | 0.3897 | 0.3745 | 0.842 | 0.060 | 0.104 |
+| REF alone | 0.3571 / 0.3538 | 0.825 | 0.3890 | 0.3791 | 0.825 | 0.062 | 0.117 |
+
+The full-set voters do not beat the subset Bird-MAE voter, and the correction does most of the work (+0.025 to +0.04 on every base).
+
+Domain classifiers: an oversampled 5-seed MLP ensemble did not beat the single MLP (D1 recall 0.75 against 0.75; the missed D1 clips look like D5), so the single MLP stays.
+
+**Final label-free selection (`r10_final.py`, 370 candidates = 10 bases x 2 domain classifiers x 6 taus x {none, specialist replace, specialist average}, plus the 10 uncorrected bases):**
+- Picked on A: REFview (clean + whitened views of the REF members) + domain-prior correction (MLP domain classifier, tau 0.3): A 0.4050, **B 0.3949**, 95% bootstrap on B [0.3715, 0.4182]; seen 0.7485; gambiae recall 0.062, arabiensis recall 0.108.
+- Picked on B: the same family at tau 0.2: B 0.3990, reported on A 0.4038 [0.3818, 0.4247].
+- Cross-fit mean (pick on A report B, pick on B report A): **0.3994**. Perch REF alone is 0.3538 on B, so the gain is about +0.04 and the lower bootstrap bound (0.37) is above REF's B. It costs seen BA (0.7485 against 0.8247 for REF); the same correction on the REF base alone gives B 0.3791 with seen unchanged at 0.825, and the class-weight-averaged base gives 0.3912 at seen 0.833, so the seen cost is not forced.
+- The correction uses only training-set statistics (species counts per domain) and a domain classifier trained on training clips; it does not use test labels or test domain ids. The per-class bias fit on a labelled half (0.43 to 0.46 on B) does use labels of the unseen test clips and is a calibration upper bound, not a deployable result.
+- Caveats: still best-of-N on half-A pick; halves are not grouped by recording; the domain classifier's D1 recall on the test set (0.75) was looked at when choosing which classifiers to include; gambiae and arabiensis recall are still only 0.06 and 0.11, so most of the gain is on the other species. The bias-fit oracle (gambiae 0.47, arabiensis 0.58 in the first run) shows the signal is present in the probabilities and mis-scaled by domain.
+
+Files: `r10_diag.py`, `r10_prior.py`, `r10_spec.py`, `r10_final.py`, `run_r10b.sh`, `run_r10b2.sh`, `results_r10_prior.json`, `results_r10_final.json`; `r7_train.py` gained `--reweight --wcap --focal`, `r9_bird.py` gained `--reweight --focal`.
