@@ -363,3 +363,27 @@ Not pre-declared (shown for information, after seeing the table; **exploratory**
 **Result: no gain.** The fine-tuned model alone is a weak classifier overall (unseen 0.239, seen 0.659 on the test set, lower than the frozen-feature probes), and as a gate voter it changes nothing (0.3768 against 0.3770, the unanimity rule leaves almost every clip to the base). Its one notable property is that it recovers more gambiae and arabiensis than any model of this repository: unseen recall 0.089 and 0.219 alone, 0.216 and 0.366 with the correction, at the price of low seen BA. This points at a use for a later round (a combination that takes the Anopheles decision from this model only when it is confident, validated on mimic cells for Anopheles species that do not exist in D1 training), but nothing of that kind was tuned or scored here.
 
 Not done: more than one seed per config, more than 2 epochs, fine-tuning on the full 213,646-clip training set, using the fine-tuned embedding in a REF-style probe.
+
+---
+
+## 14. Round 16: stronger fine-tune, probes on fine-tuned embeddings, pre-declared combinations (selection rule written before any test scoring)
+
+**Status of this section: the rule below was committed before the test set was scored; results are added below it when they exist.**
+
+### 14.1 Fixed settings
+* Fine-tune: `r15_ft.py --K 2 --epochs 4 --lr_bb 1e-5` (all other arguments as section 13.1), seeds 0, 1, 2 for the final models (train on the whole 31,308-clip subset) and seeds 0, 1 for the mimic models (train without the non-D5 clips of species 1, 2, 3, 7). Not extended to more of the 213,646 training clips (the spectrogram cache covers the subset only; no time).
+* Probes on fine-tuned embeddings: the REF CORAL recipe (width 512, MMD 1.0, CORAL 0.5, 30 epochs, 2 seeds, standardisation of the 1024-d fine-tuned embedding, `--std global`) on (i) the 1024-d fine-tuned embedding of the 31,308-clip subset ("ftprobe") and (ii) the concatenation [fine-tuned embedding, Perch max-pool] (2560-d, "catprobe"). In the mimic setting the probes are trained without the held-out clips on the mimic models' embeddings. The fine-tuned model has seen its own training clips, so its training embeddings are over-fit; this is a known limitation of the probes.
+* Base ("REF"): in the mimic setting a Perch REF CORAL member (2 seeds) trained on the full training set without the held-out clips; in the final setting the section 4.4 REF ensemble.
+
+### 14.2 Pre-declared candidates (every one is scored; nothing else is added after seeing results)
+Sources `S` in {head (softmax of the fine-tuned species head, mean over seeds), ftprobe, catprobe}.
+* (a) Override: if the argmax of `S` is in the target set `T` and its probability exceeds `t`, output `S`'s probabilities, else the base's. `t` in {0.3, 0.5, 0.7, 0.9}. In the final setting `T` = {gambiae, arabiensis}. In the mimic setting `T` = {aegypti, albopictus, quinquefasciatus, pipiens} (the species seen only in D5 in that setting; no Anopheles species has a non-D5 clip to hold out, so this is the analogue, see limitation below).
+* (b) Weighted average: `(1 - w) * base + w * S`, `w` in {0.25, 0.5, 0.75}.
+* (c) Majority gate (2 of 3 voters agree on the argmax -> mean of the agreeing voters' probabilities, else the base's): voter triples (base, head, ftprobe), (base, head, catprobe), (base, ftprobe, catprobe).
+* Also scored for reference: base alone, and each source alone.
+That is 12 + 9 + 3 = 24 candidates plus 4 references.
+
+### 14.3 Selection rule
+Score each candidate on the mimic cells (BA over the four species on the 312 held-out clips, mean over the 2 mimic seeds' probability averages) plus BA on the 6,000-clip validation subset (seen sites); **choose the candidate with the highest sum**, as in section 13.2. Ties within 0.005 go to the simpler candidate in the order references < (b) < (a) < (c). Freeze that single candidate, score it once on the test set with and without the round-12 correction (uniform cap 3, tau 0.15), report CIs (block-bootstrap K=100), seen BA, and gambiae / arabiensis / aegypti recall.
+
+**Limitation declared in advance:** the mimic cells contain no gambiae or arabiensis, so the (a) override set differs between selection and test; a candidate that wins on the mimic cells only shows that "trust the fine-tuned model for classes seen only at the main site" works for aegypti, albopictus, quinquefasciatus and pipiens. The selection also cannot see the Anopheles false-positive cost on seen D5 clips except through the validation seen BA (which includes D5 gambiae and arabiensis clips).
