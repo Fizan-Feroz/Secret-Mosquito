@@ -1,0 +1,22 @@
+{
+  "mode": "test",
+  "ba_unseen": 0.2614701545373595,
+  "ba_seen": 0.8477534854355504,
+  "dsg": 0.586283330898191,
+  "n_unseen": 4202,
+  "n_seen": 23015,
+  "args": {
+    "mode": "test",
+    "arch": "mlp",
+    "mmd": 0.0,
+    "noise": 0.0,
+    "fdrop": 0.1,
+    "epochs": 30,
+    "batch": 512,
+    "lr": 0.001,
+    "wd": 0.0001,
+    "seed": 2,
+    "tag": "best_mmd0_n0"
+  },
+  "device": "cuda"
+}

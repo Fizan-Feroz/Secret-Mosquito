@@ -423,3 +423,27 @@ Final models: **two seeds only (`f4_s2`, `f4_s0`)** instead of three: the third 
 Why the selection did not find the useful part: the mimic cells contain no Anopheles, the base is a single Perch member that recovers almost nothing there (mimic BA 0.047), and the rule's sum is dominated by validation seen BA, which favours the probe that is best at seen sites. The fine-tuned head has the best mimic BA (0.149) and the lowest validation seen BA (0.611), so the sum rule never selects it. A rule that weights the mimic BA more (or a combination that only lets the head decide for Anopheles classes) was not tested because it would have been chosen after seeing the table.
 
 Not done: the third final seed, extending the spectrogram cache to the 213,646-clip training set, a REF-style probe that uses several windows per clip, and any use of the head for Anopheles only with an Anopheles-specific mimic (impossible with the current data: gambiae and arabiensis have no non-D5 training clip).
+
+---
+
+## 15. Files kept out of git (rebuild instructions)
+
+Everything small (all scripts, run scripts, logs, result JSON, `NOTES.md`, `SUMMARY.md`, the `splits/`, `dashboard/` and `outputs_probe/` folders, and the small prediction files in `outputs_r7/` such as `*_testprobs.npy`, `domq_test_*.npy`, `r16_*.npz`) is committed. Left out (in `.gitignore`, or too large):
+
+| Path (in the working folder) | Size | What it is | How to rebuild |
+|---|---|---|---|
+| `data/Development_data.zip` | 3.6 GB | the dataset archive | download from Zenodo record 20478577 |
+| `CD-MSC/Development_data/` | about 3.8 GB | unzipped audio and metadata | unzip the archive |
+| `data/perch_embeddings/` | 799 MB | Perch baseline embeddings and id lists | `python embed_perch.py` (section 10) |
+| `data/perch_variants/` | 3.8 GB | Perch `pool_max` and other pooling variants | `python embed_variants.py` |
+| `data/perch_aug/` | 17 GB | Perch embeddings of the augmented/whitened views | `python embed_aug.py` |
+| `data/birdmae/` | 544 MB | Bird-MAE embeddings (frozen) | `python embed_birdmae.py` |
+| `data/birdmae_ft/` | 451 MB | fine-tuned Bird-MAE embeddings (train/val/test) | `python r15_ft.py` (section 13, 14) |
+| `data/bm_fbank/` | 7.9 GB | cached Bird-MAE spectrograms (fp16 memmaps) | `python r15_cache.py train val test` |
+| `data/harm/` | 40 MB | harmonic features | `python embed_harm.py` |
+| `models/perch/` | 395 MB | Perch 2.0 ONNX | download the Perch 2.0 `perch_v2_no_dft.onnx` |
+| `models/birdmae/` | 1.2 GB | Bird-MAE-Large weights | Hugging Face `DBD-research-group/Bird-MAE-Large`, `model.safetensors` |
+| `models/birdmae_ft/` | 1.2 GB | fine-tuned checkpoints (`final_K2.pt`, `f4_s*.pt`, `m4_s*.pt`, `m_K*.pt`) | `python r15_ft.py --tag ... --K 2` |
+| `outputs_r7/*seedprobs*`, `outputs_r7/*valprobs*` | about 380 MB | per-seed test and validation probabilities of every run | re-run the run scripts (`run_*.sh`, `r7_train.py`, `r9_bird.py`); the ensemble files needed by the final analyses (`REF`, `REFview`, `REFwh`, `BMens`, `BMFens`, `CATFens` test probabilities, `domq_test_*`, `ft_*_testprobs`, `r16_*.npz`) are committed |
+
+The trained REF probe weights are not saved (probes are retrained in minutes from the embeddings).

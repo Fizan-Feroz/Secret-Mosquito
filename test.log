@@ -1,0 +1,10 @@
+{"mode": "test", "ba_unseen": 0.25800973074827616, "ba_seen": 0.8499755507005912, "dsg": 0.591965819952315, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+{"mode": "test", "ba_unseen": 0.2839220081644835, "ba_seen": 0.823723578373999, "dsg": 0.5398015702095156, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+{"mode": "test", "ba_unseen": 0.23908350370500564, "ba_seen": 0.7791032631251937, "dsg": 0.5400197594201881, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+{"mode": "test", "ba_unseen": 0.28094671174512187, "ba_seen": 0.8500810243659576, "dsg": 0.5691343126208357, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+{"mode": "test", "ba_unseen": 0.28757297919240826, "ba_seen": 0.8227333945082833, "dsg": 0.5351604153158751, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+{"mode": "test", "ba_unseen": 0.2392882757847777, "ba_seen": 0.779389838169238, "dsg": 0.5401015623844603, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+{"mode": "test", "ba_unseen": 0.2614701545373595, "ba_seen": 0.8477534854355504, "dsg": 0.586283330898191, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+{"mode": "test", "ba_unseen": 0.2890184422839778, "ba_seen": 0.8243361212019332, "dsg": 0.5353176789179555, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+{"mode": "test", "ba_unseen": 0.2388577502200039, "ba_seen": 0.7793567949873913, "dsg": 0.5404990447673874, "n_unseen": 4202, "n_seen": 23015, "device": "cuda"}
+TEST_DONE

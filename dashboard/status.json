@@ -1,0 +1,212 @@
+{
+  "updated": "2026-12-16 15:36:42",
+  "embedding": {
+    "split": "test",
+    "done": 27217,
+    "total": 27217,
+    "percent": 100.0,
+    "clips_per_s": 121.0
+  },
+  "training": {
+    "epochs_done": 22,
+    "max_epochs": 100,
+    "finished": true,
+    "notes": [
+      "2026-12-16 13:16:02,931 | INFO | Early stopping at epoch 22. Best epoch: 17, best validation species_balanced_accuracy: 0.866215, min_epoch: 10, patience: 5",
+      "2026-12-16 13:16:02,947 | INFO | Saved final checkpoint to outputs_local\\MTRCNN_seed42_B64_E100_earlystop_min10_pati5\\model\\model_final.pth",
+      "2026-12-16 13:16:02,947 | INFO | Evaluating best checkpoint outputs.",
+      "2026-12-16 13:16:54,844 | INFO | Evaluating final checkpoint outputs."
+    ]
+  },
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6145,
+      "val_loss": 0.408298,
+      "val_species_balanced_accuracy": 0.709529,
+      "val_species_accuracy": 0.849259
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.453823,
+      "val_loss": 0.343958,
+      "val_species_balanced_accuracy": 0.790985,
+      "val_species_accuracy": 0.875934
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.41047,
+      "val_loss": 0.312374,
+      "val_species_balanced_accuracy": 0.795872,
+      "val_species_accuracy": 0.885437
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.386847,
+      "val_loss": 0.295199,
+      "val_species_balanced_accuracy": 0.805281,
+      "val_species_accuracy": 0.892483
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.369032,
+      "val_loss": 0.293819,
+      "val_species_balanced_accuracy": 0.774393,
+      "val_species_accuracy": 0.893335
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.354615,
+      "val_loss": 0.287725,
+      "val_species_balanced_accuracy": 0.831316,
+      "val_species_accuracy": 0.894482
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.345326,
+      "val_loss": 0.271106,
+      "val_species_balanced_accuracy": 0.835797,
+      "val_species_accuracy": 0.900085
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.336483,
+      "val_loss": 0.269217,
+      "val_species_balanced_accuracy": 0.830477,
+      "val_species_accuracy": 0.900216
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.328607,
+      "val_loss": 0.254833,
+      "val_species_balanced_accuracy": 0.831659,
+      "val_species_accuracy": 0.904771
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.322408,
+      "val_loss": 0.254234,
+      "val_species_balanced_accuracy": 0.834365,
+      "val_species_accuracy": 0.906279
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.313217,
+      "val_loss": 0.25189,
+      "val_species_balanced_accuracy": 0.834674,
+      "val_species_accuracy": 0.90736
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.307938,
+      "val_loss": 0.264494,
+      "val_species_balanced_accuracy": 0.8233,
+      "val_species_accuracy": 0.901199
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.303504,
+      "val_loss": 0.250094,
+      "val_species_balanced_accuracy": 0.845206,
+      "val_species_accuracy": 0.908704
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.298527,
+      "val_loss": 0.241808,
+      "val_species_balanced_accuracy": 0.847635,
+      "val_species_accuracy": 0.910146
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.294664,
+      "val_loss": 0.244358,
+      "val_species_balanced_accuracy": 0.838988,
+      "val_species_accuracy": 0.911129
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.289278,
+      "val_loss": 0.243567,
+      "val_species_balanced_accuracy": 0.836777,
+      "val_species_accuracy": 0.911424
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.285637,
+      "val_loss": 0.243635,
+      "val_species_balanced_accuracy": 0.866215,
+      "val_species_accuracy": 0.910473
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.283923,
+      "val_loss": 0.242145,
+      "val_species_balanced_accuracy": 0.849458,
+      "val_species_accuracy": 0.91008
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.28023,
+      "val_loss": 0.235418,
+      "val_species_balanced_accuracy": 0.844552,
+      "val_species_accuracy": 0.913291
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.277279,
+      "val_loss": 0.227799,
+      "val_species_balanced_accuracy": 0.847598,
+      "val_species_accuracy": 0.916536
+    },
+    {
+      "epoch": 21,
+      "train_loss": 0.27299,
+      "val_loss": 0.232615,
+      "val_species_balanced_accuracy": 0.847408,
+      "val_species_accuracy": 0.914274
+    },
+    {
+      "epoch": 22,
+      "train_loss": 0.272485,
+      "val_loss": 0.232622,
+      "val_species_balanced_accuracy": 0.846659,
+      "val_species_accuracy": 0.913914
+    }
+  ],
+  "best": {
+    "epoch": 17,
+    "val_species_balanced_accuracy": 0.866215
+  },
+  "eta_minutes": null,
+  "minutes_per_epoch": 2.27,
+  "results": {
+    "ours_seed42_best": {
+      "ba_seen": 0.8819,
+      "ba_unseen": 0.1606,
+      "dsg": 0.7213
+    },
+    "ours_seed42_final": {
+      "ba_seen": 0.888,
+      "ba_unseen": 0.1662,
+      "dsg": 0.7218
+    }
+  },
+  "targets": [
+    {
+      "name": "Released MTRCNN baseline (10 seeds)",
+      "ba_unseen": 0.175,
+      "source": "paper"
+    },
+    {
+      "name": "Frozen linear probe on Perch (paper)",
+      "ba_unseen": 0.241,
+      "source": "arXiv 2610.09737"
+    },
+    {
+      "name": "Perch + MMD + augmentation (paper)",
+      "ba_unseen": 0.296,
+      "source": "arXiv 2610.09737"
+    }
+  ]
+}

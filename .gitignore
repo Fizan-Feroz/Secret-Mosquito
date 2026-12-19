@@ -6,3 +6,6 @@ CD-MSC/outputs/
 CD-MSC/outputs_local/**/*_predictions.jsonl
 __pycache__/
 *.lock
+outputs_r7/*seedprobs*
+outputs_r7/*valprobs*
+*.flag

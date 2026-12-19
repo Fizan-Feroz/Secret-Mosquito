@@ -1,0 +1,17 @@
+F1 held-out cells [(9, 1), (8, 3), (7, 2), (1, 1)] clips 485
+F1 uncorrected BA 0.3656 | best glob (0.3717456820784994, 'glob|0.15') | best unif (0.37251109958153306, 'unif|2.0|0.3')
+F2 held-out cells [(8, 1), (9, 3), (7, 1)] clips 407
+F2 uncorrected BA 0.5828 | best glob (0.541944205701189, 'glob|0.1') | best unif (0.578061719472334, 'unif|2.0|0.1')
+F3 held-out cells [(9, 2), (6, 1), (2, 1)] clips 321
+F3 uncorrected BA 0.2728 | best glob (0.2615294314942143, 'glob|0.1') | best unif (0.27089272737436415, 'unif|3.0|0.1')
+mean uncorrected BA 0.4071
+  unif|2.0|0.1       0.4060   per fold [0.369, 0.578, 0.271]
+  unif|3.0|0.1       0.4018   per fold [0.363, 0.572, 0.271]
+  unif|2.0|0.15      0.4010   per fold [0.366, 0.568, 0.269]
+  unif|5.0|0.1       0.4006   per fold [0.363, 0.57, 0.269]
+  unif|8.0|0.1       0.4006   per fold [0.363, 0.57, 0.269]
+  unif|3.0|0.15      0.3909   per fold [0.362, 0.544, 0.267]
+  glob|0.1           0.3905   per fold [0.368, 0.542, 0.262]
+  unif|2.0|0.2       0.3903   per fold [0.362, 0.542, 0.267]
+  unif|2.0|0.3       0.3874   per fold [0.373, 0.521, 0.268]
+  unif|5.0|0.15      0.3862   per fold [0.359, 0.535, 0.265]

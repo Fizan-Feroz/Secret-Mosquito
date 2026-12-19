@@ -1,0 +1,25 @@
+F1 held-out cells [(9, 1), (8, 3), (7, 2), (1, 1)] clips 485
+F1 uncorrected BA 0.3656 | best glob (0.3717456820784994, 'glob|0.15') | best unif (0.37251109958153306, 'unif|2.0|0.3')
+F2 held-out cells [(8, 1), (9, 3), (7, 1)] clips 407
+F2 uncorrected BA 0.5828 | best glob (0.541944205701189, 'glob|0.1') | best unif (0.578061719472334, 'unif|2.0|0.1')
+F3 held-out cells [(9, 2), (6, 1), (2, 1)] clips 321
+F3 uncorrected BA 0.2728 | best glob (0.2615294314942143, 'glob|0.1') | best unif (0.27089272737436415, 'unif|3.0|0.1')
+F4 held-out cells [(1, 1), (7, 1)] clips 147
+F4 uncorrected BA 0.3464 | best glob (0.3772267206477733, 'glob|0.2') | best unif (0.3463562753036437, 'unif|3.0|0.1')
+F5 held-out cells [(2, 1), (7, 2), (1, 4)] clips 138
+F5 uncorrected BA 0.0434 | best glob (0.38595484117872175, 'glob|1.0') | best unif (0.15879610046931336, 'unif|3.0|2.0')
+F6 held-out cells [(1, 1), (2, 1), (7, 1), (7, 2)] clips 266
+C:\Projects\Mosquito-FIzan\.venv\Lib\site-packages\sklearn\neural_network\_multilayer_perceptron.py:783: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (60) reached and the optimization hasn't converged yet.
+  warnings.warn(
+F6 uncorrected BA 0.0852 | best glob (0.1856612685560054, 'glob|2.0') | best unif (0.16086117993030796, 'unif|2.0|1.5')
+mean uncorrected BA 0.2827
+  glob|0.15          0.2833   per fold [0.372, 0.521, 0.248, 0.365, 0.077, 0.117]
+  unif|2.0|0.1       0.2816   per fold [0.369, 0.578, 0.271, 0.346, 0.037, 0.088]
+  unif|3.0|0.1       0.2810   per fold [0.363, 0.572, 0.271, 0.346, 0.042, 0.092]
+  glob|0.1           0.2794   per fold [0.368, 0.542, 0.262, 0.343, 0.06, 0.103]
+  glob|0.2           0.2783   per fold [0.368, 0.496, 0.23, 0.377, 0.077, 0.121]
+  unif|2.0|0.15      0.2779   per fold [0.366, 0.568, 0.269, 0.327, 0.042, 0.095]
+  unif|5.0|0.1       0.2777   per fold [0.363, 0.57, 0.269, 0.327, 0.042, 0.095]
+  unif|8.0|0.1       0.2777   per fold [0.363, 0.57, 0.269, 0.327, 0.042, 0.095]
+  unif|2.0|0.3       0.2769   per fold [0.373, 0.521, 0.268, 0.338, 0.06, 0.102]
+  unif|5.0|0.2       0.2719   per fold [0.356, 0.525, 0.268, 0.338, 0.042, 0.102]

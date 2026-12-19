@@ -1,0 +1,41 @@
+{
+  "mode": "val",
+  "proxy_domains": {
+    "1": 1,
+    "2": 1,
+    "3": 4,
+    "6": 1,
+    "7": 2,
+    "8": 1,
+    "9": 3
+  },
+  "val_ba_heldout_sites": 0.16299241819413673,
+  "species_covered": [
+    1,
+    2,
+    3,
+    6,
+    7,
+    8,
+    9
+  ],
+  "args": {
+    "mode": "val",
+    "arch": "linear",
+    "mmd": 0.0,
+    "coral": 0.0,
+    "supcon": 0.0,
+    "genus": 0.0,
+    "tau": 0.1,
+    "ensemble": 1,
+    "noise": 0.0,
+    "fdrop": 0.0,
+    "epochs": 30,
+    "batch": 512,
+    "lr": 0.001,
+    "wd": 0.0001,
+    "seed": 2,
+    "tag": "P_linear"
+  },
+  "device": "cuda"
+}

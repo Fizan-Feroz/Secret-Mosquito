@@ -1,0 +1,10 @@
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.18914476092747848, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.16654457759016558, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.16139624900020216, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.18311861271520855, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.1566276205373793, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.16219433359716945, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.17968915456786672, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.1503732489188369, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+{"mode": "val", "proxy_domains": {"1": 1, "2": 1, "3": 4, "6": 1, "7": 2, "8": 1, "9": 3}, "val_ba_heldout_sites": 0.16299241819413673, "species_covered": [1, 2, 3, 6, 7, 8, 9], "device": "cuda"}
+PROXY_DONE

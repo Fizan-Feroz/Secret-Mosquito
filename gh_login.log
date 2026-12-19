@@ -1,0 +1,8 @@
+
+! One-time code (D49E-E681) copied to clipboard
+Open this URL to continue in your web browser: https://github.com/login/device
+✓ Authentication complete.
+- gh config set -h github.com git_protocol https
+✓ Configured git protocol
+✓ Logged in as embedclubpace
+gh exit 0
