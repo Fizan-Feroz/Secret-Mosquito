@@ -320,3 +320,46 @@ Both frozen variants are **worse than the plain REF on the test set** (0.272 and
 **Exploratory (test labels seen, not a frozen result):** the plain REF with the uniform correction at tau 1.0 (cap 3) scores 0.4197 unseen BA (CI [0.369, 0.463]), seen 0.8395, gambiae 0.167, arabiensis 0.266, aegypti 0.578; with the gate base 0.3962 (seen 0.8035). This tau is not the one chosen from held-out training domains (0.15); it is shown only because the large-tau behaviour on the held-out D5-species cells (F5, F6 prefer tau 1.0 or more) points in the same direction. A rule choosing tau from those cells alone was rejected in round 12 for hurting the gate-base seen BA and minor species; treat 0.42 as an upper bound, not a result.
 
 Files: `r14_lodo.py`, `r14_cells.py`, `r14_test.py`, `r14_pz_test.py`, `results_r14_*.json`, `results_r14c_*.json`, `r14_*.log`, `r14c_*.log`.
+
+---
+
+## 13. Round 15: fine-tuning Bird-MAE-Large (last blocks + head) with the REF domain losses
+
+Code: `r15_cache.py` (spectrogram cache), `r15_ft.py` (fine-tuning), `r15_ref_mimic.py` (frozen-feature reference), `r15_test.py` (frozen test scoring), `run_r15.sh`. Checkpoints in `models/birdmae_ft/{tag}.pt` (not committed), test embeddings `data/birdmae_ft/final_K2_test_emb.npy`, test/validation probabilities `outputs_r7/ft_final_K2_{test,val}probs.npy` (not committed).
+
+### 13.1 Setup (all parameters)
+* **Input**: the first 5 s window of each clip (tiled if shorter), same audio path and Kaldi fbank as section 3.3, cached as fp16 `data/bm_fbank/{train,val,test}.npy` (N x 512 x 128). Training pool: the 31,308-clip subset (section 2). Validation: 6,000 random validation clips (`default_rng(0)`; all in seen domains). Test: all 27,217 clips. (Only the first window is used for fine-tuning and inference; frozen embeddings elsewhere average over windows.)
+* **Model**: `embed_birdmae.BirdMAE` with the Hugging Face weights. The patch embedding and the first (24 - K) blocks are frozen and run under `no_grad` in fp16; the last K blocks and `fc_norm` train. New heads: species `Linear(1024, 9)` and domain `Linear(1024, 5)` on the `fc_norm(mean of patch tokens)` embedding. Optional gradient-reversal adversary (`--grl`, off in all runs).
+* **Optimiser**: AdamW, backbone lr `--lr_bb` (1e-5), head lr 1e-3, weight decay 1e-4, 50 warm-up steps then cosine decay, fp16 autocast with `GradScaler`, batch 64 main clips, 2 epochs (about 978 steps), seed 0. Peak GPU memory 3 to 5 GB (K=2 to 4), about 90 to 100 clips/s, about 14 minutes for 2 epochs.
+* **Loss** = CE(species, main batch only) + 0.01 CE(domain head) + 1.0 MMD (bandwidths 0.5/1/2 of the median) + 0.5 CORAL, with MMD and CORAL computed on the 1024-d embedding of the main batch plus a **domain sub-batch of 4 clips from each of D1 to D4** (so the alignment terms are active although D5 is 96% of the pool; cross-entropy sees the uniformly sampled main batch only, no re-weighting). Groups need at least 4 clips.
+* Commands: `python r15_cache.py train val test`; `python r15_ft.py --tag final_K2 --K 2` (final); mimic runs `--mimic` (below).
+
+### 13.2 Validation that avoids the round 14 trap: "mimic cells"
+With `--mimic`, **all non-D5 training clips of species 1, 2, 3 and 7** (aegypti 114, albopictus 82, quinquefasciatus 12, pipiens 104 = 312 clips) are removed from training, so each of these species is seen only in D5, like aegypti, gambiae and arabiensis in the test's unseen cells. Scores: BA over these four species on the 312 held-out clips ("mimic BA"), and BA on the 6,000 validation clips ("val seen BA"). **Rule declared before the final run: maximise mimic BA + val seen BA.**
+
+| Config | Mimic BA | aegypti | albopictus | quinqu. | pipiens | Val seen BA | Sum |
+|---|---|---|---|---|---|---|---|
+| frozen Bird-MAE embedding + REF CORAL probe (K=0, `r15_ref_mimic.py`) | 0.195 | 0.38 | 0.00 | 0.00 | 0.40 | 0.467 | 0.662 |
+| **fine-tune K=2, lr_bb 1e-5 (frozen)** | 0.166 | 0.39 | 0.00 | 0.00 | 0.28 | 0.583 | **0.749** |
+| fine-tune K=4, lr_bb 1e-5 | 0.194 | 0.54 | 0.01 | 0.00 | 0.22 | 0.540 | 0.734 |
+| fine-tune K=4, lr_bb 3e-5 | 0.155 | 0.39 | 0.01 | 0.00 | 0.21 | 0.478 | 0.633 |
+
+The mimic cells are hard (albopictus and quinquefasciatus recall is 0 in every variant; only 12 quinquefasciatus clips), and the differences are within what 312 clips and one seed can resolve, so the choice of K=2 is weakly supported. Fine-tuning does not improve the mimic BA over the frozen probe; it improves the validation seen BA.
+
+### 13.3 Frozen scores on the test set (one scoring; block-bootstrap CI, K=100 blocks)
+The model was retrained on the whole 31,308-clip subset (`final_K2`; validation seen BA of this model on all 6,000 validation clips is in `results_r15_final_K2.json`). Pre-declared systems: the fine-tuned head alone, and as a fourth voter of the gate [BMens, CATFens, REFwh] on the REF base, each plain and with the round-12 correction (uniform cap 3, tau 0.15).
+
+| System | Correction | Unseen BA | CI | Seen BA | gambiae | arabiensis | aegypti (D3) |
+|---|---|---|---|---|---|---|---|
+| fine-tuned head alone | none | 0.2393 | [0.217, 0.256] | 0.659 | 0.089 | 0.219 | 0.797 |
+| fine-tuned head alone | cap 3, tau 0.15 | 0.2538 | [0.232, 0.271] | 0.661 | 0.216 | 0.366 | 0.688 |
+| gate[BM, CAT, WH] (section 1 reference) | none | 0.3612 | [0.317, 0.404] | 0.8412 | 0.029 | 0.054 | 0.833 |
+| gate[BM, CAT, WH] (section 1 headline) | cap 3, tau 0.15 | 0.3770 | [0.333, 0.419] | 0.8447 | 0.039 | 0.088 | 0.844 |
+| **gate[BM, CAT, WH, FT]** | none | 0.3606 | [0.316, 0.404] | 0.8377 | 0.029 | 0.055 | 0.833 |
+| **gate[BM, CAT, WH, FT]** | cap 3, tau 0.15 | 0.3768 | [0.332, 0.419] | 0.8410 | 0.039 | 0.092 | 0.844 |
+
+Not pre-declared (shown for information, after seeing the table; **exploratory**): gate[FT, WH] 0.3578 / 0.3810 with correction (seen 0.785 / 0.788); REF + FT average (0.5/0.5) 0.3454 / 0.3688 (seen 0.822 / 0.828; arabiensis 0.078 / 0.160).
+
+**Result: no gain.** The fine-tuned model alone is a weak classifier overall (unseen 0.239, seen 0.659 on the test set, lower than the frozen-feature probes), and as a gate voter it changes nothing (0.3768 against 0.3770, the unanimity rule leaves almost every clip to the base). Its one notable property is that it recovers more gambiae and arabiensis than any model of this repository: unseen recall 0.089 and 0.219 alone, 0.216 and 0.366 with the correction, at the price of low seen BA. This points at a use for a later round (a combination that takes the Anopheles decision from this model only when it is confident, validated on mimic cells for Anopheles species that do not exist in D1 training), but nothing of that kind was tuned or scored here.
+
+Not done: more than one seed per config, more than 2 epochs, fine-tuning on the full 213,646-clip training set, using the fine-tuned embedding in a REF-style probe.

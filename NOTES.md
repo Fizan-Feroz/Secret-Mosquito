@@ -674,3 +674,6 @@ Held-out training domains, mean BA: none 0.3682; la 0.5 0.3518; la 1.0 0.3454; w
 
 ## Round 14: site-balanced training, adversarial loss, per-site standardisation (negative)
 Held-out-domain mean BA: baseline 0.368; domain-balanced weights 0.474; cell-balanced 0.477; per-predicted-domain z-score 0.378; GRL 0.3 below baseline. Frozen domain-balanced REF on the test: 0.272 (0.346 with the held-out-best correction), against 0.3555 REF and the 0.3770 headline: the weighting strengthens the domain shortcut (aegypti/albopictus/quinquefasciatus/gambiae/arabiensis unseen recall collapse, pipiens/minimus/stephensi rise). Per-predicted-domain standardisation member: 0.315 vs 0.351. Held-out-domain checks reward the wrong thing for the D5-heavy species. Details in docs/METHOD.md section 12.
+
+## Round 15: Bird-MAE fine-tune (last 2 blocks + head), negative for the headline
+Mimic-cell validation (species seen only in D5; `--mimic`) picks K=2, lr 1e-5, 2 epochs (mimic BA 0.166, val seen BA 0.583; frozen probe 0.195/0.467). Frozen test scores: FT alone 0.239 (seen 0.659; gambiae 0.089, arabiensis 0.219; with correction 0.254, 0.216, 0.366); gate with FT voter 0.3606 / 0.3768 with correction (reference gate 0.3612 / 0.3770). Details and all parameters in docs/METHOD.md section 13.
