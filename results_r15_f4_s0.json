@@ -1,0 +1,23 @@
+{
+ "tag": "f4_s0",
+ "args": {
+  "tag": "f4_s0",
+  "K": 2,
+  "epochs": 4.0,
+  "batch": 64,
+  "dsub": 4,
+  "lr_bb": 1e-05,
+  "lr_head": 0.001,
+  "wd": 0.0001,
+  "mmd": 1.0,
+  "coral": 0.5,
+  "grl": 0.0,
+  "mimic": false,
+  "max_steps": 0,
+  "seed": 0
+ },
+ "steps": 1956,
+ "train_seconds": 1513.8350148200989,
+ "val_seen_BA": 0.6115444430916974,
+ "val_unseen_BA": null
+}

@@ -404,3 +404,22 @@ Mimic models: `m4_s0`, `m4_s1` (K=2, 4 epochs). Single-model mimic BA of the fin
 | reference: ftprobe alone | 0.079 | 0.570 | 0.649 |
 
 The top two are within 0.005, so the tie rule (simpler first: weighted average before gate) froze **the 0.5 / 0.5 average of the REF base and the fine-tuned-embedding probe ("ftprobe")**. The mimic BA is small for every candidate (the Perch base member recovers little of the four D5-only species); the sum is therefore decided mostly by validation seen BA, and a gain of 0.03 in the sum is within what a single seed and 312 mimic clips can resolve. The fine-tuned head alone has the highest mimic BA (0.149) but the lowest validation seen BA (0.611).
+
+### 14.5 Frozen test scores (one scoring of the frozen candidate; block-bootstrap CI, K=100; `r16_score.py`, `results_r16_test.json`)
+Final models: **two seeds only (`f4_s2`, `f4_s0`)** instead of three: the third run (`f4_s1`) was stopped for lack of time before the deadline. Each is K=2, lr_bb 1e-5, 4 epochs, trained on the whole 31,308-clip subset; the probes use the two models' embeddings (2 probe seeds each).
+
+| System | Correction | Unseen BA | CI | Seen BA | gambiae | arabiensis | aegypti (D3) |
+|---|---|---|---|---|---|---|---|
+| **FROZEN: 0.5 REF + 0.5 ftprobe** | none | 0.3444 | [0.298, 0.389] | 0.8699 | 0.021 | 0.031 | 0.552 |
+| **FROZEN: 0.5 REF + 0.5 ftprobe** | cap 3, tau 0.15 | 0.3743 | [0.329, 0.416] | 0.8730 | 0.050 | 0.057 | 0.599 |
+| REF base (reference) | none / cap 3, tau 0.15 | 0.3555 / 0.3709 | | 0.8247 / 0.8286 | 0.029 / 0.040 | 0.056 / 0.094 | 0.828 / 0.839 |
+| fine-tuned head alone, mean of 2 seeds (reference) | none / cap 3, tau 0.15 | 0.2544 / 0.2861 | | 0.7054 / 0.7059 | 0.059 / 0.144 | 0.142 / 0.212 | 0.766 / 0.719 |
+| ftprobe alone (reference) | none / cap 3, tau 0.15 | 0.2402 / 0.2657 | | 0.8709 / 0.8750 | 0.104 / 0.176 | 0.026 / 0.045 | 0.172 / 0.240 |
+| catprobe alone (reference) | none / cap 3, tau 0.15 | 0.2756 / 0.2904 | | 0.8688 / 0.8708 | 0.022 / 0.064 | 0.048 / 0.092 | 0.688 / 0.740 |
+
+### 14.6 Result
+**No gain on the unseen BA.** The frozen candidate scores 0.3444 without and 0.3743 with the round-12 correction, against 0.3555 and 0.3709 for the REF base and 0.3770 for the section 1 headline (the gate with the correction); the intervals overlap completely. The one change is the seen BA, which rises from 0.825 to 0.870 (0.873 with the correction) because the probe on the fine-tuned embedding is a strong seen-domain classifier (0.871 alone), but the aegypti (D3) recall falls from 0.83 to 0.55 because the same probe puts most unseen aegypti clips in the wrong class (0.17 alone). The head's gambiae and arabiensis strength from round 15 weakens with 4 epochs and two seeds (0.059 and 0.142 alone, against 0.089 and 0.219 for the 2-epoch single run) and is diluted to 0.021 and 0.031 in the frozen average. The pre-declared override (a) and gate (c) candidates did not win the selection; they were not scored on the test set.
+
+Why the selection did not find the useful part: the mimic cells contain no Anopheles, the base is a single Perch member that recovers almost nothing there (mimic BA 0.047), and the rule's sum is dominated by validation seen BA, which favours the probe that is best at seen sites. The fine-tuned head has the best mimic BA (0.149) and the lowest validation seen BA (0.611), so the sum rule never selects it. A rule that weights the mimic BA more (or a combination that only lets the head decide for Anopheles classes) was not tested because it would have been chosen after seeing the table.
+
+Not done: the third final seed, extending the spectrogram cache to the 213,646-clip training set, a REF-style probe that uses several windows per clip, and any use of the head for Anopheles only with an Anopheles-specific mimic (impossible with the current data: gambiae and arabiensis have no non-D5 training clip).

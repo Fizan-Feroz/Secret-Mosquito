@@ -677,3 +677,6 @@ Held-out-domain mean BA: baseline 0.368; domain-balanced weights 0.474; cell-bal
 
 ## Round 15: Bird-MAE fine-tune (last 2 blocks + head), negative for the headline
 Mimic-cell validation (species seen only in D5; `--mimic`) picks K=2, lr 1e-5, 2 epochs (mimic BA 0.166, val seen BA 0.583; frozen probe 0.195/0.467). Frozen test scores: FT alone 0.239 (seen 0.659; gambiae 0.089, arabiensis 0.219; with correction 0.254, 0.216, 0.366); gate with FT voter 0.3606 / 0.3768 with correction (reference gate 0.3612 / 0.3770). Details and all parameters in docs/METHOD.md section 13.
+
+## Round 16: stronger fine-tune + probes on fine-tuned embeddings + pre-declared combinations (no gain)
+Rule committed before test scoring (da32bfe, 5c465c5). Frozen by mimic cells + validation seen BA: 0.5 REF + 0.5 probe on fine-tuned embeddings. Test: 0.3444 unseen BA (0.3743 with the round-12 correction) vs REF 0.3555 (0.3709) and headline 0.3770; seen BA 0.870 vs 0.825; aegypti recall 0.55. Two final seeds only. Details in docs/METHOD.md section 14.
