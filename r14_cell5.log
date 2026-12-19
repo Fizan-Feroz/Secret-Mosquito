@@ -1,0 +1,5 @@
+cell5 D1 BA 0.1189 | unif|3|0.15 0.1204
+cell5 D2 BA 0.0481 | unif|3|0.15 0.0577
+cell5 D3 BA 0.0 | unif|3|0.15 0.0
+cell5 D4 BA 0.3611 | unif|3|0.15 0.3889
+cell5 MEAN none 0.132 | unif|3.0|0.15 0.1417 | best unif|2.0|1.5 0.1514

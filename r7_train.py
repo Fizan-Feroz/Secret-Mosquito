@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.cluster import KMeans
 
@@ -36,6 +37,16 @@ def mmd_to_target(h, domain, hu):
     return torch.stack([mmd_rbf(g, hu) for g in groups]).mean()
 
 
+class _GradRev(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x):
+        return x.view_as(x)
+
+    @staticmethod
+    def backward(ctx, g):
+        return -g
+
+
 def make_weights(sp, dom, mode, cap=20.0):
     """Sample weights (mean 1). class: 1/n(species). cell: pi(s)/pi(s|d), which equalises the species mix of every domain
     to the global mix (needs training counts only). Capped at `cap`, then renormalised."""
@@ -45,6 +56,14 @@ def make_weights(sp, dom, mode, cap=20.0):
     cs = np.bincount(sp, minlength=10)[1:].astype(float)
     if mode == "class":
         w = n / (9 * cs[sp - 1])
+    elif mode == "cellbal":  # round 14: every present (domain, species) cell gets the same total weight
+        cnt = np.zeros((6, 10))
+        for d, s_ in zip(dom, sp):
+            cnt[d, s_] += 1
+        w = (n / (cnt > 0).sum()) / cnt[dom, sp]
+    elif mode == "domain":  # round 14: every domain gets the same total weight
+        cd = np.bincount(dom, minlength=6)[1:].astype(float)
+        w = n / (max(1, (cd > 0).sum()) * cd[dom - 1])
     elif mode == "cell":
         cnt = np.zeros((6, 10))
         for d, s_ in zip(dom, sp):
@@ -59,7 +78,10 @@ def train2(x, species, domain, args, seed, device, weight=None, xu=None, aug_mas
     torch.manual_seed(seed)
     np.random.seed(seed)
     model = Probe(args.arch, dim=x.shape[1], width=args.width, drop=args.drop).to(device)
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.wd)
+    adv = None
+    if getattr(args, "grl", 0) > 0:  # round 14: site-adversarial head on gradient-reversed features
+        adv = nn.Sequential(nn.Linear(model.species_head.in_features, 256), nn.GELU(), nn.Linear(256, 5)).to(device)
+    opt = torch.optim.AdamW(list(model.parameters()) + ([] if adv is None else list(adv.parameters())), lr=args.lr, weight_decay=args.wd)
     n = len(x)
     spe = math.ceil(n / args.batch)
     total, warm = spe * args.epochs, spe * 2
@@ -93,6 +115,8 @@ def train2(x, species, domain, args, seed, device, weight=None, xu=None, aug_mas
                 ce = ce * (1 - torch.exp(-ce.detach())) ** args.focal
             loss = ce.mean() if W is None else (ce * W[idx]).mean()
             m = D[idx] < 5
+            if adv is not None and m.any():
+                loss = loss + args.grl * F.cross_entropy(adv(_GradRev.apply(h[m])), D[idx][m])
             if m.any():
                 loss = loss + 0.01 * F.cross_entropy(d_logits[m], D[idx][m])
             hk, dk = (h, D[idx]) if AM is None else (h[~AM[idx]], D[idx][~AM[idx]])
@@ -336,7 +360,7 @@ def main():
     p.add_argument("--dshift", type=float, default=0.0, help="scale of the D1-minus-D5 feature shift added to synthetic D1 rows")
     p.add_argument("--dshift_species", default="3,4,5")
     p.add_argument("--dshift_n", type=int, default=5000)
-    p.add_argument("--reweight", choices=["none", "class", "cell"], default="none")
+    p.add_argument("--reweight", choices=["none", "class", "cell", "domain", "cellbal"], default="none")
     p.add_argument("--wcap", type=float, default=20.0)
     p.add_argument("--focal", type=float, default=0.0)
     p.add_argument("--aug_d5only", action="store_true", help="augment D5 clips only")

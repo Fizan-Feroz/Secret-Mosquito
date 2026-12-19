@@ -282,3 +282,41 @@ Both strengths are worse than no adjustment on three of four held-out domains an
 Not done in round 13: per-domain feature standardisation (item 2). It needs a domain id for every test clip, which in this setting means using the domain classifier's soft output (about 0.75 recall for D1), so it was not attempted in the time available.
 
 Files: `r13_la_lodo.py`, `r13_la_test.py`, `results_r13_la_0.5.json`, `results_r13_la_1.0.json`, `results_r13_la_summary.json`, logs `r13_la05.log`, `r13_la10.log`. (The logs end in a harmless `KeyError: 'F1'` from a summary line that assumed fold names F1..; per-domain results were saved before it.)
+
+---
+
+## 12. Round 14: site-balanced training, site-adversarial loss, per-predicted-site standardisation (negative; the held-out-domain check misled)
+
+Same honest rules as rounds 12 and 13: settings chosen on held-out training domains (D1 to D4 removed in turn, one REF CORAL member, 2 seeds, width 512, MMD 1.0, CORAL 0.5, 30 epochs, domain classifier and counts refit without the held-out domain; `r14_lodo.py`) and on held-out species-by-domain cells (`r14_cells.py`, the six folds of section 7.2); the chosen variant was frozen and scored once on the test set (`r14_test.py`, `r14_pz_test.py`). Code: `r7_train.py` gains `--reweight domain|cellbal`, and a gradient-reversal adversary (`args.grl`); `run_r14.sh`, `run_r14_final.sh`.
+
+Variants (mean balanced accuracy on the held-out domain over D1 to D4; the baseline is 0.3682, and 0.3872 with the round-12 correction):
+
+| Variant | Mean, no correction | Best mean with a correction | Notes |
+|---|---|---|---|
+| `--reweight cell` (weight pi(s)/pi(s\|d), cap 5), the round 8 weighting | 0.1320 | 0.1514 | collapses: it down-weights the few non-D5 clips of their own domains |
+| `--reweight cellbal`, cap 5 (each present domain-species cell gets equal total weight) | 0.4648 | 0.4742 | |
+| `--reweight cellbal`, cap 20 | 0.4772 | 0.5093 (cap 5, tau 0.75) | |
+| `--reweight domain`, cap 20 (each domain gets equal total weight) | 0.4741 | 0.5288 (uniform cap 3, tau 1.0) | **frozen** (tie-break among variants within 0.01: simplest, smallest cap) |
+| `--reweight domain`, cap 60 | 0.4785 | 0.5117 | |
+| gradient-reversal domain adversary, weight 0.3 | D1 0.343, D2 0.353, D3 0.376 (D4 not run; run stopped) | | below the baseline (0.345, 0.418, 0.480) on every finished domain; weight 1.0 not run |
+| per-predicted-domain z-score (`--pz`) | 0.3776 | 0.3705 | D1 0.367, D2 0.411, D3 0.351, D4 0.381; the round-12 correction hurts (0.358) |
+
+Held-out cells (six folds), mean: baseline 0.2827; domain-balanced cap 20: 0.3767 (F1 0.505, F2 0.720, F3 0.292, F4 0.463, F5 0.231, F6 0.050); cell-balanced cap 20: 0.3851.
+
+**Frozen scores on the test set (one scoring each; unseen BA, block-bootstrap 95% CI with K=100 blocks):**
+
+| System | Correction | Unseen BA | CI | Seen BA | gambiae | arabiensis | aegypti (D3) |
+|---|---|---|---|---|---|---|---|
+| domain-balanced REF (3 members x 3 seeds) | none | 0.2721 | [0.226, 0.326] | 0.8077 | 0.001 | 0.004 | 0.151 |
+| domain-balanced REF | uniform cap 3, tau 1.0 (the held-out-domain best for this variant) | 0.3463 | [0.332, 0.367] | 0.8281 | 0.077 | 0.112 | 0.255 |
+| domain-balanced REF, gate base | none / tau 1.0 | 0.2867 / 0.3129 | | 0.8292 / 0.7931 | | | |
+| per-predicted-domain standardised member (single CORAL member, 3 seeds) | none | 0.3154 | [0.261, 0.353] | 0.8416 | 0.095 | 0.079 | 0.333 |
+| plain member (reference for the line above) | none | 0.3512 | [0.305, 0.397] | 0.8186 | 0.027 | 0.077 | 0.807 |
+
+Both frozen variants are **worse than the plain REF on the test set** (0.272 and 0.346 against 0.3555 for REF, and against the section 1 headline 0.3770). Validation-set seen BA of the domain-balanced REF is 0.840.
+
+**Why the held-out-domain check misled.** Per species, the domain-balanced member raises the unseen recall of pipiens (0.87 to 0.96), minimus (0.69 to 0.80) and stephensi (0.12 to 0.37) but collapses aegypti (0.81 to 0.14), albopictus (0.37 to 0.17), quinquefasciatus (0.20 to 0.04), gambiae (0.03 to 0.00) and arabiensis (0.08 to 0.00). Up-weighting the 1,300 non-D5 clips strengthens the link "site-like features imply species present at that site in training": the pipiens, minimus and stephensi clips of the held-out domain benefit because the same species appear in other non-D5 domains in training, whereas the test's unseen cells of aegypti, albopictus, quinquefasciatus, gambiae and arabiensis have no non-D5 training clips of that species at all. Held-out-domain and held-out-cell scores are therefore biased towards methods that strengthen the domain shortcut. The gradient-reversal run, which attacks the shortcut directly, did not help either on the held-out domains.
+
+**Exploratory (test labels seen, not a frozen result):** the plain REF with the uniform correction at tau 1.0 (cap 3) scores 0.4197 unseen BA (CI [0.369, 0.463]), seen 0.8395, gambiae 0.167, arabiensis 0.266, aegypti 0.578; with the gate base 0.3962 (seen 0.8035). This tau is not the one chosen from held-out training domains (0.15); it is shown only because the large-tau behaviour on the held-out D5-species cells (F5, F6 prefer tau 1.0 or more) points in the same direction. A rule choosing tau from those cells alone was rejected in round 12 for hurting the gate-base seen BA and minor species; treat 0.42 as an upper bound, not a result.
+
+Files: `r14_lodo.py`, `r14_cells.py`, `r14_test.py`, `r14_pz_test.py`, `results_r14_*.json`, `results_r14c_*.json`, `r14_*.log`, `r14c_*.log`.

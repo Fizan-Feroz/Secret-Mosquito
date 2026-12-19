@@ -1,0 +1,9 @@
+C:\Projects\Mosquito-FIzan\.venv\Lib\site-packages\sklearn\neural_network\_multilayer_perceptron.py:783: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (60) reached and the optimization hasn't converged yet.
+  warnings.warn(
+train group sizes [   648    235    370     80 212314] test group sizes [ 2895   126   961   202 23033]
+seed 0 done
+seed 1 done
+seed 2 done
+ref_coral (plain)          unseen 0.3512 CI [0.3048,0.3966] seen 0.8186 gamb 0.027 arab 0.077 aeg 0.807
+pz ref_coral               unseen 0.3154 CI [0.2610,0.3530] seen 0.8416 gamb 0.095 arab 0.079 aeg 0.333
+pz + unif cap3 tau0.15     unseen 0.3268 CI [0.2949,0.3669] seen 0.8454 gamb 0.122 arab 0.097 aeg 0.323

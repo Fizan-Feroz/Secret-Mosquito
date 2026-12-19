@@ -671,3 +671,6 @@ Files: `r12_lodo.py`, `r12_lodo2.py`, `r12_splits.py`, `r12_test.py`, `results_r
 
 ## Round 13: training-time logit adjustment (negative)
 Held-out training domains, mean BA: none 0.3682; la 0.5 0.3518; la 1.0 0.3454; with the round-12 correction on top 0.3377 / 0.3234 (vs 0.3872 without la). Not adopted, no test score computed. Per-domain standardisation not attempted. Details in docs/METHOD.md section 11.
+
+## Round 14: site-balanced training, adversarial loss, per-site standardisation (negative)
+Held-out-domain mean BA: baseline 0.368; domain-balanced weights 0.474; cell-balanced 0.477; per-predicted-domain z-score 0.378; GRL 0.3 below baseline. Frozen domain-balanced REF on the test: 0.272 (0.346 with the held-out-best correction), against 0.3555 REF and the 0.3770 headline: the weighting strengthens the domain shortcut (aegypti/albopictus/quinquefasciatus/gambiae/arabiensis unseen recall collapse, pipiens/minimus/stephensi rise). Per-predicted-domain standardisation member: 0.315 vs 0.351. Held-out-domain checks reward the wrong thing for the D5-heavy species. Details in docs/METHOD.md section 12.
