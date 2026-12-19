@@ -387,3 +387,20 @@ That is 12 + 9 + 3 = 24 candidates plus 4 references.
 Score each candidate on the mimic cells (BA over the four species on the 312 held-out clips, mean over the 2 mimic seeds' probability averages) plus BA on the 6,000-clip validation subset (seen sites); **choose the candidate with the highest sum**, as in section 13.2. Ties within 0.005 go to the simpler candidate in the order references < (b) < (a) < (c). Freeze that single candidate, score it once on the test set with and without the round-12 correction (uniform cap 3, tau 0.15), report CIs (block-bootstrap K=100), seen BA, and gambiae / arabiensis / aegypti recall.
 
 **Limitation declared in advance:** the mimic cells contain no gambiae or arabiensis, so the (a) override set differs between selection and test; a candidate that wins on the mimic cells only shows that "trust the fine-tuned model for classes seen only at the main site" works for aegypti, albopictus, quinquefasciatus and pipiens. The selection also cannot see the Anopheles false-positive cost on seen D5 clips except through the validation seen BA (which includes D5 gambiae and arabiensis clips).
+
+### 14.4 Selection result (mimic cells + validation seen BA; two mimic seeds; no test data read)
+Mimic models: `m4_s0`, `m4_s1` (K=2, 4 epochs). Single-model mimic BA of the fine-tuned head: 0.147 (seed 0; aegypti 0.39, albopictus 0, quinquefasciatus 0, pipiens 0.19), validation seen BA 0.611. Probes and base as in 14.1. Full table of the 28 scored rows: `r16_select_out.txt`, `results_r16_select.json`.
+
+| Candidate | Mimic BA | Val seen BA | Sum |
+|---|---|---|---|
+| **avg: 0.5 base + 0.5 ftprobe** (frozen) | 0.057 | 0.875 | 0.932 |
+| majority gate (base, head, ftprobe) | 0.079 | 0.852 | 0.931 |
+| avg: 0.5 base + 0.5 head | 0.054 | 0.868 | 0.922 |
+| override, ftprobe, t 0.7 | 0.049 | 0.866 | 0.915 |
+| override, head, t 0.5 | 0.075 | 0.835 | 0.910 |
+| reference: base (Perch REF member) | 0.047 | 0.857 | 0.904 |
+| reference: head alone | 0.149 | 0.611 | 0.760 |
+| reference: catprobe alone | 0.082 | 0.574 | 0.656 |
+| reference: ftprobe alone | 0.079 | 0.570 | 0.649 |
+
+The top two are within 0.005, so the tie rule (simpler first: weighted average before gate) froze **the 0.5 / 0.5 average of the REF base and the fine-tuned-embedding probe ("ftprobe")**. The mimic BA is small for every candidate (the Perch base member recovers little of the four D5-only species); the sum is therefore decided mostly by validation seen BA, and a gain of 0.03 in the sum is within what a single seed and 312 mimic clips can resolve. The fine-tuned head alone has the highest mimic BA (0.149) but the lowest validation seen BA (0.611).

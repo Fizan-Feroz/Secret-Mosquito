@@ -1,0 +1,29 @@
+['avg', 'ftprobe', 0.5]                              mimic 0.057 val 0.875 sum 0.932
+['gate', ['base', 'head', 'ftprobe'], None]          mimic 0.079 val 0.852 sum 0.931
+['avg', 'head', 0.5]                                 mimic 0.054 val 0.868 sum 0.922
+['override', 'ftprobe', 0.7]                         mimic 0.049 val 0.866 sum 0.915
+['avg', 'catprobe', 0.5]                             mimic 0.041 val 0.873 sum 0.914
+['override', 'catprobe', 0.7]                        mimic 0.047 val 0.864 sum 0.911
+['override', 'head', 0.5]                            mimic 0.075 val 0.835 sum 0.910
+['override', 'ftprobe', 0.5]                         mimic 0.044 val 0.865 sum 0.909
+['avg', 'catprobe', 0.25]                            mimic 0.045 val 0.863 sum 0.907
+['avg', 'head', 0.25]                                mimic 0.049 val 0.858 sum 0.907
+['override', 'ftprobe', 0.9]                         mimic 0.047 val 0.860 sum 0.907
+['override', 'catprobe', 0.5]                        mimic 0.040 val 0.866 sum 0.907
+['avg', 'catprobe', 0.75]                            mimic 0.047 val 0.859 sum 0.906
+['override', 'catprobe', 0.9]                        mimic 0.047 val 0.858 sum 0.905
+['ref', 'base', None]                                mimic 0.047 val 0.857 sum 0.904
+['avg', 'ftprobe', 0.25]                             mimic 0.040 val 0.863 sum 0.904
+['override', 'head', 0.9]                            mimic 0.047 val 0.856 sum 0.904
+['avg', 'head', 0.75]                                mimic 0.080 val 0.823 sum 0.903
+['override', 'head', 0.7]                            mimic 0.049 val 0.852 sum 0.901
+['gate', ['base', 'head', 'catprobe'], None]         mimic 0.066 val 0.831 sum 0.898
+['avg', 'ftprobe', 0.75]                             mimic 0.065 val 0.821 sum 0.886
+['override', 'head', 0.3]                            mimic 0.123 val 0.752 sum 0.874
+['gate', ['base', 'ftprobe', 'catprobe'], None]      mimic 0.050 val 0.802 sum 0.852
+['override', 'catprobe', 0.3]                        mimic 0.041 val 0.745 sum 0.785
+['override', 'ftprobe', 0.3]                         mimic 0.063 val 0.719 sum 0.782
+['ref', 'head', None]                                mimic 0.149 val 0.611 sum 0.760
+['ref', 'catprobe', None]                            mimic 0.082 val 0.574 sum 0.656
+['ref', 'ftprobe', None]                             mimic 0.079 val 0.570 sum 0.649
+best sum 0.9315 | within 0.005: 2 | FROZEN: ['avg', 'ftprobe', 0.5]
