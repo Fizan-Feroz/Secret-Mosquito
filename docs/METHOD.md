@@ -470,3 +470,7 @@ False-positive rate (FPR) = share of clips of the *other* species for which the 
 For groups 2 and 3 the correction uses a domain classifier (and, for group 3, species counts) fit without the held-out clips. The limits 2% and 5% were set by a cost argument: an override costs at most (FPR x base recall) on each of the seven other species, so 5% costs at most about 0.15 in summed recall.
 
 **Declared in advance:** the *idea* of trusting the fine-tuned head for gambiae and arabiensis comes from round 15's test scores, so the design is test-informed even though the threshold is not. No held-out data shows gambiae or arabiensis at an unseen site, so the gain cannot be estimated before scoring; only the false positives can be controlled.
+
+### 16.4 Threshold (committed before test scoring)
+`python r17_threshold.py full2` gives **t = 0.49**. At that value the false-positive rate is 1.95% on D5 validation clips (the binding limit), 0.30% on D1 to D4 validation clips and 0.55% on the mimic clips. The D5 validation recall obtained through the override is 0.713 for gambiae and 0.176 for arabiensis.
+The fine-tuned head alone has validation seen-site BA 0.4715.

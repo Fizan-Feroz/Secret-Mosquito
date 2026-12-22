@@ -1,0 +1,23 @@
+{
+ "tag": "full2",
+ "args": {
+  "tag": "full2",
+  "K": 2,
+  "epochs": 2.0,
+  "batch": 64,
+  "dsub": 4,
+  "lr_bb": 1e-05,
+  "lr_head": 0.001,
+  "wd": 0.0001,
+  "mmd": 1.0,
+  "coral": 0.5,
+  "grl": 0.0,
+  "mimic": false,
+  "max_steps": 0,
+  "seed": 0
+ },
+ "steps": 6676,
+ "train_seconds": 5263.681362867355,
+ "val_seen_BA": 0.4715229823414029,
+ "val_unseen_BA": null
+}
