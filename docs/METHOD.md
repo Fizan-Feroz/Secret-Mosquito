@@ -440,6 +440,8 @@ Everything small (all scripts, run scripts, logs, result JSON, `NOTES.md`, `SUMM
 | `data/birdmae/` | 544 MB | Bird-MAE embeddings (frozen) | `python embed_birdmae.py` |
 | `data/birdmae_ft/` | 934 MB | fine-tuned Bird-MAE embeddings (train/val/test) | `python r15_ft.py` (sections 13, 14), `python r17_ft.py` (section 16) |
 | `data/bm_fbank/` | 31 GB | cached Bird-MAE spectrograms (fp16 memmaps) | `python r15_cache.py train val test`, then `python r17_cache.py` |
+| `data/r18/` | 1.2 GB | masked and filtered Perch / Bird-MAE embeddings of round 18 | `r18_mask_extract.py`, `r18_view_extract.py` (section 17) |
+| `models/r18/` | 210 MB | refitted headline member weights | `python r18_fit.py ref`, `bm`, `cat` |
 | `data/harm/` | 40 MB | harmonic features | `python embed_harm.py` |
 | `models/perch/` | 395 MB | Perch 2.0 ONNX | download the Perch 2.0 `perch_v2_no_dft.onnx` |
 | `models/birdmae/` | 1.2 GB | Bird-MAE-Large weights | Hugging Face `DBD-research-group/Bird-MAE-Large`, `model.safetensors` |
@@ -535,7 +537,7 @@ Systems: the refitted headline system and its members (`r18_fit.py`; the origina
 * **Part 2 selection.** The REF recipe (CORAL; 60 epochs; width 1024; 3 seeds each) is trained on the 31k subset for `clean` and each supported view. Score = mimic BA (section 13.2: species 1, 2, 3, 7 trained only in D5, tested on their 312 non-D5 training clips) + validation seen BA (the 6,000-clip subset). A view passes if its score beats `clean` by more than 0.02, its mimic BA is higher in at least 2 of the 3 members, and its validation seen BA is at most 0.02 lower. If several pass, the best score is taken.
 * **Test.** Only if a view passes: the three-member filtered REF with the uniform-target correction (cap 3, tau 0.15) is scored once against 0.3770. Otherwise the test set is not scored.
 
-`bp` = `pass4000`. `nr` = `bp` followed by noise-floor subtraction: floor = time-median STFT magnitude (64 ms window, 75% overlap), then a 400 Hz running 25th percentile over frequency; gain = sqrt(max(1 - (1.5 floor / magnitude)^2, 0.01)). It differs from the round 8 whitening, which *divides* by the smoothed spectrum and so amplifies weak bands; this gain only attenuates bins near the floor and never amplifies one relative to another tone. On D5 clips it raises the median peak-to-median ratio in 250 to 1,200 Hz by about 3 to 7 dB.
+`bp` = `pass4000`. `nr` = `bp` followed by noise-floor subtraction: floor = time-median STFT magnitude (64 ms window, 75% overlap), then a 400 Hz running 25th percentile over frequency; gain = sqrt(max(1 - (1.5 floor / magnitude)^2, 0.01)). It differs from the round 8 whitening, which *divides* by the smoothed spectrum and so amplifies weak bands; this gain never exceeds 1 and mainly attenuates bins near the floor (the whole clip is then rescaled to its original RMS). On D5 clips it raises the median peak-to-median ratio in 250 to 1,200 Hz by about 3 to 7 dB.
 
 ### 17.3 Selection result (committed before test scoring)
 Read-out balanced accuracy is 0.416 on `stop4000` and 0.389 on `floor` (chance 0.167), so both `bp` and `nr` were tried.
@@ -547,3 +549,89 @@ Read-out balanced accuracy is 0.416 on `stop4000` and 0.389 on `floor` (chance 0
 | **`nr`** | **0.8227** | **0.3298** | 0.4928 | 0.272 | 0.012 | 0.333 | 0.702 | 3/3 |
 
 Both pass; **`nr` is frozen**. Almost all of its gain is pipiens; aegypti and quinquefasciatus do not change and albopictus drops slightly. The mimic set is only 312 clips (114, 82, 12 and 104 for the four species) and holds no Anopheles.
+
+### 17.4 Masking results
+Six-way balanced accuracy on 2,400 D5 validation clips (chance 0.167). The first three systems were trained on original audio; the read-out was trained on each view.
+
+| View | Headline | Perch (REF) | Bird-MAE | Read-out |
+|---|---|---|---|---|
+| original | 0.852 | 0.826 | 0.746 | 0.724 |
+| wingbeat band only, 200-4,000 Hz | 0.809 | 0.803 | 0.632 | 0.731 |
+| wingbeat band removed (0-200 Hz left) | 0.206 | 0.201 | 0.175 | 0.416 |
+| 200-2,500 Hz only | 0.560 | 0.549 | 0.645 | 0.694 |
+| 200-2,500 Hz removed | 0.155 | 0.154 | 0.195 | 0.525 |
+| floor-coloured noise | 0.224 | 0.215 | 0.180 | 0.389 |
+
+Recall / false-call rate per species (recall equal to the false-call rate means no discrimination):
+
+| System | View | aegypti | albopictus | quinquefasciatus | gambiae | arabiensis | pipiens |
+|---|---|---|---|---|---|---|---|
+| Headline | original | 0.85 / 0.05 | 0.85 / 0.01 | 0.97 / 0.03 | 0.89 / 0.06 | 0.63 / 0.02 | 0.92 / 0.02 |
+| Headline | wingbeat band only, 200-4,000 Hz | 0.88 / 0.08 | 0.78 / 0.01 | 0.93 / 0.02 | 0.89 / 0.08 | 0.52 / 0.02 | 0.86 / 0.02 |
+| Headline | wingbeat band removed (0-200 Hz left) | 0.31 / 0.26 | 0.47 / 0.44 | 0.28 / 0.06 | 0.00 / 0.00 | 0.00 / 0.00 | 0.17 / 0.19 |
+| Perch (REF) | original | 0.86 / 0.06 | 0.79 / 0.01 | 0.96 / 0.03 | 0.90 / 0.07 | 0.59 / 0.02 | 0.86 / 0.02 |
+| Perch (REF) | wingbeat band only, 200-4,000 Hz | 0.88 / 0.08 | 0.76 / 0.01 | 0.93 / 0.02 | 0.90 / 0.08 | 0.51 / 0.02 | 0.83 / 0.02 |
+| Perch (REF) | wingbeat band removed (0-200 Hz left) | 0.37 / 0.31 | 0.45 / 0.43 | 0.23 / 0.03 | 0.00 / 0.00 | 0.00 / 0.00 | 0.16 / 0.19 |
+| Bird-MAE | original | 0.75 / 0.09 | 0.73 / 0.02 | 0.95 / 0.05 | 0.77 / 0.08 | 0.49 / 0.03 | 0.78 / 0.03 |
+| Bird-MAE | wingbeat band only, 200-4,000 Hz | 0.85 / 0.26 | 0.74 / 0.08 | 0.89 / 0.04 | 0.33 / 0.02 | 0.31 / 0.02 | 0.68 / 0.03 |
+| Bird-MAE | wingbeat band removed (0-200 Hz left) | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.09 / 0.05 | 0.96 / 0.94 | 0.00 / 0.00 |
+| Read-out | original | 0.65 / 0.07 | 0.78 / 0.03 | 0.83 / 0.04 | 0.65 / 0.06 | 0.61 / 0.08 | 0.82 / 0.05 |
+| Read-out | wingbeat band only, 200-4,000 Hz | 0.68 / 0.07 | 0.79 / 0.03 | 0.83 / 0.03 | 0.67 / 0.06 | 0.60 / 0.08 | 0.82 / 0.05 |
+| Read-out | wingbeat band removed (0-200 Hz left) | 0.42 / 0.10 | 0.41 / 0.12 | 0.49 / 0.09 | 0.40 / 0.13 | 0.36 / 0.13 | 0.40 / 0.13 |
+
+Domain classifier (trained on original clips), recall per true domain:
+
+| View | D1 | D2 | D3 | D4 | D5 |
+|---|---|---|---|---|---|
+| original | 0.84 | 0.70 | 0.74 | 0.67 | 1.00 |
+| wingbeat band only, 200-4,000 Hz | 0.68 | 0.70 | 0.66 | 0.67 | 1.00 |
+| wingbeat band removed (0-200 Hz left) | 0.72 | 0.00 | 0.28 | 0.33 | 0.18 |
+| 200-2,500 Hz only | 0.57 | 0.70 | 0.06 | 0.67 | 0.96 |
+| 200-2,500 Hz removed | 0.95 | 0.03 | 0.06 | 0.33 | 0.05 |
+| floor-coloured noise | 0.61 | 0.87 | 0.34 | 0.00 | 0.93 |
+
+D1 to D4 have only 182 clips together (3 in D4), so their rows are rough.
+
+**Reading.**
+* The headline system and REF **mostly use the wingbeat band**. With it removed they are close to chance (0.206 and 0.201) and never call gambiae or arabiensis. With only that band kept, the headline keeps most of its accuracy (0.852 to 0.809).
+* The Bird-MAE probe leans more on the part below 200 Hz: band-passing lowers it from 0.746 to 0.632, and gambiae from 0.77 to 0.33. With the band removed it calls almost everything arabiensis (0.96 / 0.94), which is a default label and not recognition.
+* Background still **contains** species information: a read-out trained on it reaches 0.416 (0-200 Hz only) and 0.389 (floor-coloured noise). Since all six species share site D5, this must come from session or recording differences. The models trained on full audio make little visible use of it.
+* The domain classifier's output changes strongly without the wingbeat band (D5 recall 1.00 to 0.18), and for noise with the clip's floor it still says D5 for 93% of D5 clips.
+* Caveats: masked clips are unlike the training audio, so a low score can also mean "unfamiliar input", not only "cue missing". Training and validation clips may share recordings, which would inflate the read-out.
+* The refitted members reproduce the stored validation probabilities (maximum difference 0.000, identical labels) for all eight members (`r18_fit_*.log`).
+
+### 17.5 Is `nr` a repeat of the round 8 whitening?
+No. Median centred cosine to the clean embedding is 0.902 for `nr` and 0.567 for the whitened view. The whitened view, put through the same selection, scores 0.6997 (mimic BA 0.2034), below `clean` (0.7518), so this check would have rejected it. This comparison was run after `nr` was frozen.
+
+### 17.6 Test result (`nr` frozen in commit 8b9a9c2; scored once; negative)
+
+| System | Unseen BA | 95% CI (block bootstrap, K=100) | Seen BA | aegypti | albopictus | quinquefasciatus | gambiae | arabiensis | pipiens | minimus |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Headline (section 1) | **0.3770** | [0.333, 0.419] | 0.8447 | 0.844 | 0.368 | 0.260 | 0.039 | 0.088 | 0.912 | 0.747 |
+| **Frozen: `nr` REF (31k) + correction** | 0.2283 | [0.205, 0.254] | 0.7535 | 0.266 | 0.217 | 0.347 | 0.160 | 0.257 | 0.809 | 0.000 |
+| Reference: clean REF (31k) + correction | 0.2436 | [0.214, 0.271] | 0.7624 | 0.234 | 0.313 | 0.385 | 0.160 | 0.291 | 0.809 | 0.000 |
+| Reference: `nr` REF (31k), no correction | 0.2233 | [0.197, 0.251] | 0.7484 | 0.328 | 0.267 | 0.263 | 0.109 | 0.204 | 0.838 | 0.000 |
+| Reference: clean REF (31k), no correction | 0.2335 | [0.202, 0.264] | 0.7589 | 0.260 | 0.346 | 0.286 | 0.115 | 0.227 | 0.868 | 0.000 |
+
+* Frozen minus headline: -0.1487 [-0.1803, -0.1159]. **This gap is mostly not the filter**: the headline's REF is trained on all 213,647 clips, while the frozen system uses the 31,308-clip subset with the same number of epochs, so about a seventh of the optimiser steps. The clean 31k REF falls almost as far.
+* The filter's own effect is `nr` minus clean on the same 31k clips: **-0.0152 [-0.0327, -0.0002]**, so no gain and possibly a small loss.
+* **The headline stays 0.3770.** Nothing was changed after scoring.
+* The held-out check misled again: `nr` gained 0.074 on the mimic cells, nearly all from pipiens, but pipiens on the test set was 0.809 with and without the filter.
+* The clean 31k REF has higher gambiae and arabiensis recall than the headline (0.160 and 0.291 against 0.039 and 0.088) and loses aegypti and minimus. The subset is species-balanced within D5 and gets fewer steps; which of the two matters was not tested. **This observation comes from test labels and is exploratory.**
+
+### 17.7 Not done
+* **PCEN** (item 3): not run, no time. It needs a small CNN or a fine-tune, because both encoders expect their own log-mel input. A slow smoothing constant would be needed so that steady tones survive.
+* **Gradient reversal** (item 4): not rerun. The round 14 run was **not** limited to species recorded both in D5 and elsewhere: the adversary saw every training clip of all nine species (`train2`, `args.grl`). Limiting it to species 1, 2, 3 and 7 is an **untested variant**.
+* A filtered REF on the full 213,647 clips was not trained, so the filter was not compared with the headline on equal training data.
+
+### 17.8 Parameters, commands and run time
+Filters: applied at 8 kHz before resampling to 32 kHz; zero-phase FFT masks with 40 Hz raised-cosine edges, reflection padding of up to 0.2 s, output rescaled to the clip's RMS. `nr` as in 17.2. Probe members: width 512, CORAL 0.5, 30 epochs; width 512, 60 epochs; width 1024, 30 epochs; each MMD 1.0, batch 512, lr 1e-3, weight decay 1e-4, dropout 0.1, noise 0.05, feature dropout 0.1, 3 seeds, no standardisation. Read-out: standardised Perch max-pool embedding, logistic regression, C = 0.01. Correction: uniform target, cap 3, tau 0.15; for the frozen system it uses the domain classifier on the *clean* test embeddings, as in the headline.
+
+| Step | Command | Time (several jobs shared the GPU) |
+|---|---|---|
+| Refit headline members | `python r18_fit.py ref`, then `bm`, then `cat` | about 65 min |
+| Masked embeddings | `python r18_mask_extract.py` | about 16 min |
+| Masking scores | `python r18_readout.py`, `python r18_mask_score.py` | about 2 and 5 min |
+| Filtered views (train, validation) | `python r18_view_extract.py bp nr` | about 30 min |
+| Selection | `python r18_select.py clean bp nr` | about 8 min |
+| Test embeddings, one scoring | `python r18_view_extract.py nr --test`, `python r18_test.py` | about 12 and 12 min |

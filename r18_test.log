@@ -1,0 +1,7 @@
+FROZEN nr REF + correction       unseen 0.2283 CI [0.205,0.254] seen 0.7535 | s1:0.266 s2:0.217 s3:0.347 s4:0.160 s5:0.257 s6:0.000 s7:0.809 s8:0.000 s9:0.000
+headline                         unseen 0.3770 CI [0.333,0.419] seen 0.8447 | s1:0.844 s2:0.368 s3:0.260 s4:0.039 s5:0.088 s6:0.000 s7:0.912 s8:0.747 s9:0.135
+ref: nr REF, no correction       unseen 0.2233 CI [0.197,0.251] seen 0.7484 | s1:0.328 s2:0.267 s3:0.263 s4:0.109 s5:0.204 s6:0.000 s7:0.838 s8:0.000 s9:0.000
+ref: clean 31k REF + correction  unseen 0.2436 CI [0.214,0.271] seen 0.7624 | s1:0.234 s2:0.313 s3:0.385 s4:0.160 s5:0.291 s6:0.000 s7:0.809 s8:0.000 s9:0.000
+ref: clean 31k REF               unseen 0.2335 CI [0.202,0.264] seen 0.7589 | s1:0.260 s2:0.346 s3:0.286 s4:0.115 s5:0.227 s6:0.000 s7:0.868 s8:0.000 s9:0.000
+FROZEN minus headline: -0.1487 [-0.1803, -0.1159]
+FROZEN minus ref: clean 31k REF + correction: -0.0152 [-0.0327, -0.0002]

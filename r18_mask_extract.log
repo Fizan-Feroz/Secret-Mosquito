@@ -1,0 +1,25 @@
+[orig] 2048/2582 156 windows/s
+[orig wh] 2048/2582 123 windows/s
+[train orig] 2048/3000 108 windows/s
+saved orig
+[stop4000] 2048/2582 158 windows/s
+[stop4000 wh] 2048/2582 90 windows/s
+[train stop4000] 2048/3000 71 windows/s
+saved stop4000
+[pass4000] 2048/2582 68 windows/s
+[pass4000 wh] 2048/2582 58 windows/s
+[train pass4000] 2048/3000 71 windows/s
+saved pass4000
+[stop2500] 2048/2582 69 windows/s
+[stop2500 wh] 2048/2582 58 windows/s
+[train stop2500] 2048/3000 71 windows/s
+saved stop2500
+[pass2500] 2048/2582 71 windows/s
+[pass2500 wh] 2048/2582 58 windows/s
+[train pass2500] 2048/3000 71 windows/s
+saved pass2500
+[floor] 2048/2582 67 windows/s
+[floor wh] 2048/2582 58 windows/s
+[train floor] 2048/3000 67 windows/s
+saved floor
+MASK DONE

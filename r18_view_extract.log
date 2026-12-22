@@ -1,0 +1,41 @@
+[val bp] 2048/6152 89 windows/s
+[val bp] 4096/6152 94 windows/s
+[val bp] 6144/6152 93 windows/s
+saved data\r18\bp_val.npy
+[train bp] 2048/31308 65 windows/s
+[train bp] 4096/31308 63 windows/s
+[train bp] 6144/31308 63 windows/s
+[train bp] 8192/31308 63 windows/s
+[train bp] 10240/31308 63 windows/s
+[train bp] 12288/31308 62 windows/s
+[train bp] 14336/31308 62 windows/s
+[train bp] 16384/31308 62 windows/s
+[train bp] 18432/31308 61 windows/s
+[train bp] 20480/31308 61 windows/s
+[train bp] 22528/31308 61 windows/s
+[train bp] 24576/31308 60 windows/s
+[train bp] 26624/31308 60 windows/s
+[train bp] 28672/31308 60 windows/s
+[train bp] 30720/31308 60 windows/s
+saved data\r18\bp_train.npy
+[val nr] 2048/6152 63 windows/s
+[val nr] 4096/6152 63 windows/s
+[val nr] 6144/6152 62 windows/s
+saved data\r18\nr_val.npy
+[train nr] 2048/31308 64 windows/s
+[train nr] 4096/31308 69 windows/s
+[train nr] 6144/31308 71 windows/s
+[train nr] 8192/31308 71 windows/s
+[train nr] 10240/31308 72 windows/s
+[train nr] 12288/31308 72 windows/s
+[train nr] 14336/31308 72 windows/s
+[train nr] 16384/31308 72 windows/s
+[train nr] 18432/31308 73 windows/s
+[train nr] 20480/31308 73 windows/s
+[train nr] 22528/31308 73 windows/s
+[train nr] 24576/31308 73 windows/s
+[train nr] 26624/31308 73 windows/s
+[train nr] 28672/31308 73 windows/s
+[train nr] 30720/31308 73 windows/s
+saved data\r18\nr_train.npy
+VIEWS DONE

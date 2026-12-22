@@ -1,0 +1,13 @@
+v_coral 0 147s
+v_coral 1 146s
+v_coral 2 146s
+  v_coral: refit vs stored validation softmax: max diff 0.000, argmax agreement 1.0000
+v_ep60 0 244s
+v_ep60 1 267s
+v_ep60 2 208s
+  v_ep60: refit vs stored validation softmax: max diff 0.000, argmax agreement 1.0000
+v_w1024 0 139s
+v_w1024 1 141s
+v_w1024 2 157s
+  v_w1024: refit vs stored validation softmax: max diff 0.000, argmax agreement 1.0000
+FIT DONE ref

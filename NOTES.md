@@ -683,3 +683,6 @@ Rule committed before test scoring (da32bfe, 5c465c5). Frozen by mimic cells + v
 
 ## Round 17: Bird-MAE fine-tune on all 213,647 training clips + Anopheles override (negative)
 Rule and threshold (t = 0.49, from held-out training/validation clips) committed before test scoring (82ccd9d, 56a9014). Test: 0.3669 unseen BA against the 0.3770 headline (difference -0.0101 [-0.0147, -0.0054]); seen 0.8281 against 0.8447. The full-set fine-tune is worse at unseen sites than the 31k-subset one (corrected head 0.198 against 0.254; arabiensis 0.026 against 0.366), one seed. Headline unchanged. Details in docs/METHOD.md section 16.
+
+## Round 18: masking test and input filtering (negative for the headline)
+Masking on D5 validation clips: the headline falls from 0.852 to 0.206 six-way BA (chance 0.167) without the wingbeat band and never calls gambiae or arabiensis there, so it mostly uses the wingbeat band. Background still contains species information (read-out trained on it: 0.39 to 0.42). Noise-floor removal passed the held-out check (0.8227 against 0.7518) but failed on the test: 0.2283 against the 0.3770 headline; the fair comparison, clean REF on the same 31k clips, is 0.2436 (difference -0.0152 [-0.0327, -0.0002]). PCEN and restricted gradient reversal not run. Details in docs/METHOD.md section 17.

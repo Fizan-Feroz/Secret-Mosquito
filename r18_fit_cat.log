@@ -1,0 +1,9 @@
+catF_coral 0 108s
+catF_coral 1 119s
+catF_coral 2 91s
+  catF_coral: refit vs stored validation softmax: max diff 0.000, argmax agreement 1.0000
+catF_coral_w1024 0 265s
+catF_coral_w1024 1 266s
+catF_coral_w1024 2 231s
+  catF_coral_w1024: refit vs stored validation softmax: max diff 0.000, argmax agreement 1.0000
+FIT DONE cat

@@ -1,0 +1,15 @@
+[test nr] 2048/27217 43 windows/s
+[test nr] 4096/27217 45 windows/s
+[test nr] 6144/27217 46 windows/s
+[test nr] 8192/27217 46 windows/s
+[test nr] 10240/27217 46 windows/s
+[test nr] 12288/27217 45 windows/s
+[test nr] 14336/27217 46 windows/s
+[test nr] 16384/27217 46 windows/s
+[test nr] 18432/27217 46 windows/s
+[test nr] 20480/27217 46 windows/s
+[test nr] 22528/27217 46 windows/s
+[test nr] 24576/27217 45 windows/s
+[test nr] 26624/27217 45 windows/s
+saved data\r18\nr_test.npy
+VIEWS DONE

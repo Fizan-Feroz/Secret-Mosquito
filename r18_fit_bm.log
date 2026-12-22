@@ -1,0 +1,13 @@
+bm_coral_ep100 0 210s
+bm_coral_ep100 1 204s
+bm_coral_ep100 2 139s
+  bm_coral_ep100: refit vs stored validation softmax: max diff 0.000, argmax agreement 1.0000
+bm_mmd_ep100 0 107s
+bm_mmd_ep100 1 116s
+bm_mmd_ep100 2 107s
+  bm_mmd_ep100: refit vs stored validation softmax: max diff 0.000, argmax agreement 1.0000
+bm_coral_w1024_ep100 0 163s
+bm_coral_w1024_ep100 1 177s
+bm_coral_w1024_ep100 2 162s
+  bm_coral_w1024_ep100: refit vs stored validation softmax: max diff 0.000, argmax agreement 1.0000
+FIT DONE bm
