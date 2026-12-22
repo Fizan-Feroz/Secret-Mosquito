@@ -508,3 +508,31 @@ Fine-tune: last 2 of 24 blocks + fc_norm + species and domain heads; AdamW, back
 | Threshold | `python r17_threshold.py full2` | under 5 min |
 | Reference probe | `python r17_probe.py full2` | about 2 min |
 | Scoring | `python r17_score.py full2` | under 1 min |
+
+---
+
+## 17. Round 18: wingbeat or background? Masking test and input filtering (criteria written before any result was seen)
+
+### 17.1 Masking test (validation and training clips only)
+**Sample rate.** All D5 clips checked (all 30,334 in validation, 4,000 sampled in training) are 8,000 Hz mono files of 0.62 s. The 44.1 and 48 kHz files are all outside D5. The pipeline brings every clip to 8 kHz first, so nothing exists above 4,000 Hz. A 200 to 4,000 Hz band-stop therefore leaves only 0 to 200 Hz, and the matching band-pass is a high-pass at 200 Hz. Two conditions were added so that more background survives.
+
+| View | Kept | Purpose |
+|---|---|---|
+| `orig` | all | reference |
+| `pass4000` / `stop4000` | 200-4,000 Hz / 0-200 Hz | the requested pair |
+| `pass2500` / `stop2500` | 200-2,500 Hz / 0-200 and 2,500-4,000 Hz | keeps background above the main harmonics (but also any harmonics above 2,500 Hz) |
+| `floor` | noise with the clip's smoothed floor spectrum and level | background colour only: no tone, no timing |
+
+Clips: 400 D5 validation clips per species for the six species recorded in D5 (1, 2, 3, 4, 5, 7), plus the 182 D1 to D4 validation clips for the domain classifier. Filter details: `r18_lib.py`. Filtered clips are rescaled to the original RMS. The band-stop lowers the strongest wingbeat peak by at least 137 dB in 95% of clips checked.
+
+Systems: the refitted headline system and its members (`r18_fit.py`; the original weights were never saved), the Perch probe (REF), the Bird-MAE probe, and a **read-out trained on each view** (logistic regression on 500 D5 training clips per species). The first group shows what the models *use*; the read-out shows what information is *present*. Chance is 1/6 for the read-out. Each recall is reported with the false-call rate (share of other species' clips given that label), because a model that defaults to one label gets a high recall for it.
+
+**Limit of this test.** D5 is a single site for all six species, so the test cannot show use of the site as such. It shows whether species can be told apart from background, which can only reflect recording-session differences between species. Validation and training clips may come from the same recordings.
+
+### 17.2 Decision criteria (fixed in advance)
+* **Part 1 supports band-passing (`bp`)** if, on `stop4000`, the read-out has six-way balanced accuracy of at least 0.25, or the headline or REF has recall minus false-call rate of at least 0.10 for gambiae or arabiensis.
+* **It supports noise-floor removal (`nr`)** if the same holds on `floor`.
+* **Part 2 selection.** The REF recipe (CORAL; 60 epochs; width 1024; 3 seeds each) is trained on the 31k subset for `clean` and each supported view. Score = mimic BA (section 13.2: species 1, 2, 3, 7 trained only in D5, tested on their 312 non-D5 training clips) + validation seen BA (the 6,000-clip subset). A view passes if its score beats `clean` by more than 0.02, its mimic BA is higher in at least 2 of the 3 members, and its validation seen BA is at most 0.02 lower. If several pass, the best score is taken.
+* **Test.** Only if a view passes: the three-member filtered REF with the uniform-target correction (cap 3, tau 0.15) is scored once against 0.3770. Otherwise the test set is not scored.
+
+`bp` = `pass4000`. `nr` = `bp` followed by noise-floor subtraction: floor = time-median STFT magnitude (64 ms window, 75% overlap), then a 400 Hz running 25th percentile over frequency; gain = sqrt(max(1 - (1.5 floor / magnitude)^2, 0.01)). It differs from the round 8 whitening, which *divides* by the smoothed spectrum and so amplifies weak bands; this gain only attenuates bins near the floor and never amplifies one relative to another tone. On D5 clips it raises the median peak-to-median ratio in 250 to 1,200 Hz by about 3 to 7 dB.
