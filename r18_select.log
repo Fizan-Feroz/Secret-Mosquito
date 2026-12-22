@@ -1,0 +1,7 @@
+held-out mimic clips 312 {1: 114, 2: 82, 3: 12, 7: 104} | validation seen clips 6000
+clean  score 0.7518 mimic 0.2560 val seen 0.4958 | recall s1:0.272 s2:0.024 s3:0.333 s7:0.394 | members mimic/seen coral:0.186/0.494 ep60:0.251/0.492 w1024:0.232/0.499
+bp     score 0.7993 mimic 0.3027 val seen 0.4965 | recall s1:0.333 s2:0.012 s3:0.250 s7:0.615 | members mimic/seen coral:0.305/0.494 ep60:0.307/0.494 w1024:0.315/0.500
+nr     score 0.8227 mimic 0.3298 val seen 0.4928 | recall s1:0.272 s2:0.012 s3:0.333 s7:0.702 | members mimic/seen coral:0.302/0.490 ep60:0.326/0.489 w1024:0.334/0.498
+bp: score gain +0.0475, members with higher mimic BA 3/3, seen change +0.0007 -> PASS
+nr: score gain +0.0709, members with higher mimic BA 3/3, seen change -0.0030 -> PASS
+SELECT DONE

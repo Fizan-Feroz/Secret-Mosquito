@@ -536,3 +536,14 @@ Systems: the refitted headline system and its members (`r18_fit.py`; the origina
 * **Test.** Only if a view passes: the three-member filtered REF with the uniform-target correction (cap 3, tau 0.15) is scored once against 0.3770. Otherwise the test set is not scored.
 
 `bp` = `pass4000`. `nr` = `bp` followed by noise-floor subtraction: floor = time-median STFT magnitude (64 ms window, 75% overlap), then a 400 Hz running 25th percentile over frequency; gain = sqrt(max(1 - (1.5 floor / magnitude)^2, 0.01)). It differs from the round 8 whitening, which *divides* by the smoothed spectrum and so amplifies weak bands; this gain only attenuates bins near the floor and never amplifies one relative to another tone. On D5 clips it raises the median peak-to-median ratio in 250 to 1,200 Hz by about 3 to 7 dB.
+
+### 17.3 Selection result (committed before test scoring)
+Read-out balanced accuracy is 0.416 on `stop4000` and 0.389 on `floor` (chance 0.167), so both `bp` and `nr` were tried.
+
+| View | Score | Mimic BA | Validation seen BA | aegypti | albopictus | quinquefasciatus | pipiens | Members with higher mimic BA |
+|---|---|---|---|---|---|---|---|---|
+| `clean` | 0.7518 | 0.2560 | 0.4958 | 0.272 | 0.024 | 0.333 | 0.394 | |
+| `bp` | 0.7993 | 0.3027 | 0.4965 | 0.333 | 0.012 | 0.250 | 0.615 | 3/3 |
+| **`nr`** | **0.8227** | **0.3298** | 0.4928 | 0.272 | 0.012 | 0.333 | 0.702 | 3/3 |
+
+Both pass; **`nr` is frozen**. Almost all of its gain is pipiens; aegypti and quinquefasciatus do not change and albopictus drops slightly. The mimic set is only 312 clips (114, 82, 12 and 104 for the four species) and holds no Anopheles.
