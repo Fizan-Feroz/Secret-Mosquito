@@ -680,3 +680,6 @@ Mimic-cell validation (species seen only in D5; `--mimic`) picks K=2, lr 1e-5, 2
 
 ## Round 16: stronger fine-tune + probes on fine-tuned embeddings + pre-declared combinations (no gain)
 Rule committed before test scoring (da32bfe, 5c465c5). Frozen by mimic cells + validation seen BA: 0.5 REF + 0.5 probe on fine-tuned embeddings. Test: 0.3444 unseen BA (0.3743 with the round-12 correction) vs REF 0.3555 (0.3709) and headline 0.3770; seen BA 0.870 vs 0.825; aegypti recall 0.55. Two final seeds only. Details in docs/METHOD.md section 14.
+
+## Round 17: Bird-MAE fine-tune on all 213,647 training clips + Anopheles override (negative)
+Rule and threshold (t = 0.49, from held-out training/validation clips) committed before test scoring (82ccd9d, 56a9014). Test: 0.3669 unseen BA against the 0.3770 headline (difference -0.0101 [-0.0147, -0.0054]); seen 0.8281 against 0.8447. The full-set fine-tune is worse at unseen sites than the 31k-subset one (corrected head 0.198 against 0.254; arabiensis 0.026 against 0.366), one seed. Headline unchanged. Details in docs/METHOD.md section 16.

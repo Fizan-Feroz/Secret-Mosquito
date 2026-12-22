@@ -1,0 +1,8 @@
+RULE (override)          unseen 0.3669 CI [0.326,0.406] seen 0.8281 | s1:0.844 s2:0.313 s3:0.260 s4:0.045 s5:0.090 s6:0.000 s7:0.868 s8:0.747 s9:0.135
+headline                 unseen 0.3770 CI [0.333,0.419] seen 0.8447 | s1:0.844 s2:0.368 s3:0.260 s4:0.039 s5:0.088 s6:0.000 s7:0.912 s8:0.747 s9:0.135
+ref FT head              unseen 0.1961 CI [0.186,0.206] seen 0.7031 | s1:0.729 s2:0.014 s3:0.286 s4:0.114 s5:0.019 s6:0.000 s7:0.603 s8:0.000 s9:0.000
+ref FT head corrected    unseen 0.1978 CI [0.188,0.208] seen 0.7177 | s1:0.667 s2:0.010 s3:0.360 s4:0.188 s5:0.026 s6:0.000 s7:0.529 s8:0.000 s9:0.000
+ref FT probe             unseen 0.2692 CI [0.222,0.307] seen 0.8973 | s1:0.026 s2:0.303 s3:0.509 s4:0.039 s5:0.001 s6:0.000 s7:0.912 s8:0.566 s9:0.068
+ref FT probe corrected   unseen 0.2908 CI [0.238,0.329] seen 0.9026 | s1:0.036 s2:0.260 s3:0.580 s4:0.040 s5:0.001 s6:0.000 s7:0.941 s8:0.596 s9:0.162
+threshold 0.49 | override fires on 3143 test clips, 87 unseen
+RULE minus headline, paired block bootstrap: -0.0101 [-0.0147, -0.0054] | blocks per species [2, 5, 7, 9, 19, 1, 1, 3, 2]

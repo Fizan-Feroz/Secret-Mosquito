@@ -438,12 +438,12 @@ Everything small (all scripts, run scripts, logs, result JSON, `NOTES.md`, `SUMM
 | `data/perch_variants/` | 3.8 GB | Perch `pool_max` and other pooling variants | `python embed_variants.py` |
 | `data/perch_aug/` | 17 GB | Perch embeddings of the augmented/whitened views | `python embed_aug.py` |
 | `data/birdmae/` | 544 MB | Bird-MAE embeddings (frozen) | `python embed_birdmae.py` |
-| `data/birdmae_ft/` | 451 MB | fine-tuned Bird-MAE embeddings (train/val/test) | `python r15_ft.py` (section 13, 14) |
-| `data/bm_fbank/` | 7.9 GB | cached Bird-MAE spectrograms (fp16 memmaps) | `python r15_cache.py train val test` |
+| `data/birdmae_ft/` | 934 MB | fine-tuned Bird-MAE embeddings (train/val/test) | `python r15_ft.py` (sections 13, 14), `python r17_ft.py` (section 16) |
+| `data/bm_fbank/` | 31 GB | cached Bird-MAE spectrograms (fp16 memmaps) | `python r15_cache.py train val test`, then `python r17_cache.py` |
 | `data/harm/` | 40 MB | harmonic features | `python embed_harm.py` |
 | `models/perch/` | 395 MB | Perch 2.0 ONNX | download the Perch 2.0 `perch_v2_no_dft.onnx` |
 | `models/birdmae/` | 1.2 GB | Bird-MAE-Large weights | Hugging Face `DBD-research-group/Bird-MAE-Large`, `model.safetensors` |
-| `models/birdmae_ft/` | 1.2 GB | fine-tuned checkpoints (`final_K2.pt`, `f4_s*.pt`, `m4_s*.pt`, `m_K*.pt`) | `python r15_ft.py --tag ... --K 2` |
+| `models/birdmae_ft/` | 1.6 GB | fine-tuned checkpoints (`full2.pt` and `full2_resume.pt` from `r17_ft.py`; `final_K2.pt`, `f4_s*.pt`, `m4_s*.pt`, `m_K*.pt`) | `python r15_ft.py --tag ... --K 2` |
 | `outputs_r7/*seedprobs*`, `outputs_r7/*valprobs*` | about 380 MB | per-seed test and validation probabilities of every run | re-run the run scripts (`run_*.sh`, `r7_train.py`, `r9_bird.py`); the ensemble files needed by the final analyses (`REF`, `REFview`, `REFwh`, `BMens`, `BMFens`, `CATFens` test probabilities, `domq_test_*`, `ft_*_testprobs`, `r16_*.npz`) are committed |
 
 The trained REF probe weights are not saved (probes are retrained in minutes from the embeddings).
@@ -474,3 +474,37 @@ For groups 2 and 3 the correction uses a domain classifier (and, for group 3, sp
 ### 16.4 Threshold (committed before test scoring)
 `python r17_threshold.py full2` gives **t = 0.49**. At that value the false-positive rate is 1.95% on D5 validation clips (the binding limit), 0.30% on D1 to D4 validation clips and 0.55% on the mimic clips. The D5 validation recall obtained through the override is 0.713 for gambiae and 0.176 for arabiensis.
 The fine-tuned head alone has validation seen-site BA 0.4715.
+
+### 16.5 Test results (rule and threshold frozen in commits 82ccd9d and 56a9014; negative)
+Confidence intervals: block bootstrap, K=100. "Corrected" = uniform-target correction, cap 3, tau 0.15.
+
+| System | Unseen BA | 95% CI | Seen BA | gambiae | arabiensis | aegypti | albopictus | pipiens |
+|---|---|---|---|---|---|---|---|---|
+| Headline (section 1) | **0.3770** | [0.333, 0.419] | 0.8447 | 0.039 | 0.088 | 0.844 | 0.368 | 0.912 |
+| **Round 17 rule, t = 0.49** | 0.3669 | [0.326, 0.406] | 0.8281 | 0.045 | 0.090 | 0.844 | 0.313 | 0.868 |
+| Reference: fine-tuned head | 0.1961 | [0.186, 0.206] | 0.7031 | 0.114 | 0.019 | 0.729 | 0.014 | 0.603 |
+| Reference: fine-tuned head, corrected | 0.1978 | [0.188, 0.208] | 0.7177 | 0.188 | 0.026 | 0.667 | 0.010 | 0.529 |
+| Reference: REF-recipe probe on the embeddings | 0.2692 | [0.222, 0.307] | 0.8973 | 0.039 | 0.001 | 0.026 | 0.303 | 0.912 |
+| Reference: same probe, corrected | 0.2908 | [0.238, 0.329] | 0.9026 | 0.040 | 0.001 | 0.036 | 0.260 | 0.941 |
+
+* Rule minus headline: -0.0101, paired block-bootstrap interval [-0.0147, -0.0054]. Blocks per species (1 to 9) are 2, 5, 7, 9, 19, 1, 1, 3, 2, so this interval is probably too narrow.
+* The override fires on 3,143 test clips, only 87 of them unseen-site. It gains 0.006 (gambiae) and 0.002 (arabiensis) recall and loses 0.055 (albopictus) and 0.044 (pipiens).
+* **The headline stays 0.3770.** The rule was not changed after scoring.
+
+### 16.6 Observations and caveats
+* Training on all clips was worse than the 31,308-clip subset for unseen sites: the corrected head scores 0.198 against 0.254 in round 15, and arabiensis recall falls from 0.366 to 0.026. A possible cause, not tested: D5 is 99.4% of the full set against 95.8% of the subset, and the subset draws D5 clips species-balanced. This is one seed, and the number of optimiser steps differs too (6,676 against 978).
+* The probe on these embeddings has the higher seen BA (0.903 corrected) but loses aegypti at its unseen site (0.036).
+* The false-positive limits held on held-out clips but did not carry over to the unseen test sites for albopictus and pipiens. Groups 2 and 3 are small (182 and 312 clips), and pipiens and albopictus have few non-D5 clips.
+* The override idea came from round 15 test scores (section 16.3).
+* `r17_score.py` was run twice with the same frozen rule: first for the rule, then again to add the probe rows. The rule's numbers are identical (`r17_score_first.log`, `r17_score.log`).
+
+### 16.7 Parameters, commands and run time
+Fine-tune: last 2 of 24 blocks + fc_norm + species and domain heads; AdamW, backbone lr 1e-5, head lr 1e-3, weight decay 1e-4; batch 64 plus 4 clips from each of D1 to D4; 50 warm-up steps then cosine decay; loss CE + 0.01 domain CE + 1.0 MMD (bandwidths 0.5/1/2 x median) + 0.5 CORAL; 2 epochs, 6,676 steps, seed 0. Probe: width 512, 30 epochs, batch 512, lr 1e-3, weight decay 1e-4, dropout 0.1, noise 0.05, feature dropout 0.1, MMD 1.0, CORAL 0.5, 2 seeds.
+
+| Step | Command | Time (RTX, 8 GB) |
+|---|---|---|
+| Spectrogram cache | `python r17_cache.py` | about 17 min |
+| Fine-tune (also exports embeddings) | `bash run_r17.sh` | 88 min training, about 30 min export |
+| Threshold | `python r17_threshold.py full2` | under 5 min |
+| Reference probe | `python r17_probe.py full2` | about 2 min |
+| Scoring | `python r17_score.py full2` | under 1 min |
