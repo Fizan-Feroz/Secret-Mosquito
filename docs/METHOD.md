@@ -447,3 +447,26 @@ Everything small (all scripts, run scripts, logs, result JSON, `NOTES.md`, `SUMM
 | `outputs_r7/*seedprobs*`, `outputs_r7/*valprobs*` | about 380 MB | per-seed test and validation probabilities of every run | re-run the run scripts (`run_*.sh`, `r7_train.py`, `r9_bird.py`); the ensemble files needed by the final analyses (`REF`, `REFview`, `REFwh`, `BMens`, `BMFens`, `CATFens` test probabilities, `domq_test_*`, `ft_*_testprobs`, `r16_*.npz`) are committed |
 
 The trained REF probe weights are not saved (probes are retrained in minutes from the embeddings).
+
+---
+
+## 16. Round 17: Bird-MAE fine-tune on the full training set, with an Anopheles override (rule committed before the model was trained or any test scoring)
+
+### 16.1 Fixed settings
+* Fine-tune (`r17_ft.py --tag full2 --K 2 --epochs 2 --lr_bb 1e-5 --seed 0`): the frozen round 15 recipe (section 13.1) on **all 213,647 training clips** instead of the 31,308-clip subset. One seed. Spectrogram cache extended by `r17_cache.py`.
+* A REF-recipe probe on the resulting embeddings is trained and reported as a reference only; it is not part of the rule.
+
+### 16.2 The one combination rule
+* `B` = the section 1 headline system: gate[BMens, CATFens, REFwh] on REF, then the uniform-target correction (cap 3, tau 0.15).
+* `F` = softmax of the fine-tuned species head, then the same correction.
+* Output `F` for a clip if `argmax F` is gambiae or arabiensis **and** `max F > t`; otherwise output `B`.
+
+### 16.3 How the threshold `t` is set (no test data)
+False-positive rate (FPR) = share of clips of the *other* species for which the override fires, averaged over the species present. `t` is the smallest value on the grid 0.11, 0.12, ..., 0.99 for which all three hold; if none does, the override is not used:
+1. validation clips from D5 (in the 6,000-clip validation cache): FPR <= 2% (protects seen-site accuracy);
+2. all 182 validation clips from D1 to D4: FPR <= 5%;
+3. the 312 mimic clips of section 13.2 (species at sites where they were not trained), using the round 16 mimic models `m4_s0` and `m4_s1`, mean of the two: FPR <= 5%.
+
+For groups 2 and 3 the correction uses a domain classifier (and, for group 3, species counts) fit without the held-out clips. The limits 2% and 5% were set by a cost argument: an override costs at most (FPR x base recall) on each of the seven other species, so 5% costs at most about 0.15 in summed recall.
+
+**Declared in advance:** the *idea* of trusting the fine-tuned head for gambiae and arabiensis comes from round 15's test scores, so the design is test-informed even though the threshold is not. No held-out data shows gambiae or arabiensis at an unseen site, so the gain cannot be estimated before scoring; only the false positives can be controlled.
